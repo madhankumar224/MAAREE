@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>MAAREE</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+  @keyframes toastIn{from{transform:translateX(120%);opacity:0}to{transform:translateX(0);opacity:1}}
+  @keyframes chatUp{from{transform:translateY(14px);opacity:0}to{transform:translateY(0);opacity:1}}
+  @keyframes bounce{0%,80%,100%{transform:scale(0)}40%{transform:scale(1.1)}}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:0.2}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Georgia','Times New Roman',serif}
+  ::-webkit-scrollbar{width:4px;height:4px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:rgba(210,204,194,0.6);border-radius:2px}
+  input::placeholder{color:#B8B2AA;font-family:sans-serif}
+  button{font-family:inherit;cursor:pointer}
+  select{font-family:sans-serif}
+  a{text-decoration:none}
+  @keyframes slideInRight{from{transform:translateX(100%)}to{transform:translateX(0)}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+// ── DESIGN TOKENS ──
+const C = {
+  bg:"rgba(250,248,245,1)", bgWarm:"rgba(250,248,245,.95)", surface:"#FFFFFF",
+  surfaceWarm:"rgba(250,248,245,0.7)", surfaceDeep:"rgba(243,240,235,1)",
+  border:"rgba(210,204,194,0.6)", borderStrong:"rgba(180,172,160,0.8)",
+  accent:"#2C2C2C", accentSoft:"#5C5550", accentDim:"rgba(44,44,44,0.06)",
+  terracotta:"#C4714A", terracottaDim:"rgba(196,113,74,0.1)",
+  sage:"#6B8F71", sageDim:"rgba(107,143,113,0.1)",
+  blush:"#D4847A", blushDim:"rgba(212,132,122,0.1)",
+  gold:"#B8960C", goldDim:"rgba(184,150,12,0.1)",
+  text:"#1A1714", textMid:"#4A4540", textMuted:"#8A837A", textFaint:"#B8B2AA",
+  shadow:"rgba(60,50,40,0.07)", shadowMd:"rgba(60,50,40,0.12)", shadowLg:"rgba(60,50,40,0.18)",
+};
+
+// ── DATA ──
+const PRODUCTS = [
+  {id:1,name:"Sony WH-1000XM5 Headphones",category:"Electronics",price:279,originalPrice:349,rating:4.8,reviews:4821,stock:23,image:"https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&h=400&fit=crop&auto=format",badge:"Best Seller",description:"Industry-leading noise cancellation with up to 30-hour battery life and exceptional sound quality.",tags:["wireless","noise-canceling","premium"]},
+  {id:2,name:'MacBook Pro 14" M3 Pro',category:"Laptops",price:1799,originalPrice:1999,rating:4.9,reviews:2341,stock:7,image:"https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=400&h=400&fit=crop&auto=format",badge:"Hot Deal",description:"Apple M3 Pro chip, 18GB RAM, 512GB SSD. Built for professionals who demand peak performance.",tags:["apple","laptop","professional"]},
+  {id:3,name:'Samsung 4K OLED Monitor 27"',category:"Monitors",price:699,originalPrice:899,rating:4.7,reviews:1203,stock:15,image:"https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?w=400&h=400&fit=crop&auto=format",badge:"Editor's Pick",description:"Stunning OLED display with 0.1ms response time and 144Hz refresh rate.",tags:["4k","oled","gaming"]},
+  {id:4,name:"Mechanical Keyboard Pro RGB",category:"Accessories",price:149,originalPrice:189,rating:4.6,reviews:3502,stock:44,image:"https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=400&h=400&fit=crop&auto=format",badge:"Top Rated",description:"Cherry MX switches with per-key RGB lighting. Programmable macros for ultimate productivity.",tags:["mechanical","rgb","gaming"]},
+  {id:5,name:"iPhone 15 Pro Max 256GB",category:"Phones",price:1099,originalPrice:1199,rating:4.8,reviews:8901,stock:12,image:"https://images.unsplash.com/photo-1510557880182-3d4d3cba35a5?w=400&h=400&fit=crop&auto=format",badge:"New Arrival",description:"Titanium design, A17 Pro chip, and professional camera system with 5x optical zoom.",tags:["apple","smartphone","5g"]},
+  {id:6,name:"DJI Mini 4 Pro Drone",category:"Cameras",price:759,originalPrice:899,rating:4.7,reviews:892,stock:9,image:"https://images.unsplash.com/photo-1579829366248-204fe8413f31?w=400&h=400&fit=crop&auto=format",badge:"Popular",description:"4K/60fps video, omnidirectional obstacle sensing, 34-min flight time.",tags:["drone","4k","photography"]},
+  {id:7,name:"Ergonomic Office Chair Pro",category:"Furniture",price:449,originalPrice:599,rating:4.5,reviews:2103,stock:31,image:"https://images.unsplash.com/photo-1580480055273-228ff5388ef8?w=400&h=400&fit=crop&auto=format",badge:"Staff Pick",description:"Lumbar support, adjustable armrests, breathable mesh back. Designed for all-day comfort.",tags:["ergonomic","office","comfort"]},
+  {id:8,name:"Nike Air Max 270 React",category:"Footwear",price:129,originalPrice:160,rating:4.6,reviews:5670,stock:58,image:"https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400&h=400&fit=crop&auto=format",badge:"Trending",description:"Lightweight foam cushioning meets Max Air unit. Iconic style for everyday wear.",tags:["nike","running","lifestyle"]},
+  {id:9,name:"Kindle Paperwhite 2024",category:"Books",price:139,originalPrice:169,rating:4.8,reviews:12340,stock:67,image:"https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400&h=400&fit=crop&auto=format",badge:"Maaree Pick",description:"300 ppi glare-free display, 3-month battery, waterproof.",tags:["kindle","reading","ebook"]},
+  {id:10,name:"Instant Pot Pro Plus 6Qt",category:"Kitchen",price:99,originalPrice:149,rating:4.7,reviews:7823,stock:82,image:"https://images.unsplash.com/photo-1585515320310-259814833e62?w=400&h=400&fit=crop&auto=format",badge:"Deal",description:"Multi-use pressure cooker with WiFi connectivity. 10-in-1 smart cooking programs.",tags:["kitchen","pressure-cooker","smart"]},
+  {id:11,name:'LG 65" OLED C3 TV',category:"Electronics",price:1499,originalPrice:2099,rating:4.9,reviews:3210,stock:5,image:"https://images.unsplash.com/photo-1593359677879-a4bb92f829e1?w=400&h=400&fit=crop&auto=format",badge:"Best Value",description:"Perfect black levels, Dolby Vision, HDMI 2.1 for gaming.",tags:["tv","4k","oled"]},
+  {id:12,name:"Vitamix 5200 Blender",category:"Kitchen",price:349,originalPrice:449,rating:4.8,reviews:4532,stock:28,image:"https://images.unsplash.com/photo-1570222094114-d054a817e56b?w=400&h=400&fit=crop&auto=format",badge:"Premium",description:"Variable speed control, aircraft-grade blades, 10-year full warranty.",tags:["blender","professional","kitchen"]},
+];
+const CATEGORIES = ["All","Electronics","Laptops","Phones","Monitors","Accessories","Cameras","Furniture","Footwear","Books","Kitchen"];
+const ORDERS = [
+  {id:"ORD-2024-8821",date:"Mar 5, 2026",status:"Delivered",items:["Sony WH-1000XM5","Mechanical Keyboard Pro"],total:428,tracking:"1Z999AA10123456784"},
+  {id:"ORD-2024-9103",date:"Mar 1, 2026",status:"In Transit",items:["iPhone 15 Pro Max"],total:1099,tracking:"1Z999AA10123456785"},
+  {id:"ORD-2024-9441",date:"Feb 22, 2026",status:"Processing",items:["Kindle Paperwhite 2024","Instant Pot Pro Plus"],total:238,tracking:null},
+];
+const DEMO_USERS = [{email:"alex@maaree.com",password:"password123",name:"Alex Johnson",phone:"+1 (555) 234-5678",joined:"January 2024"}];
+const fp = p => `$${p.toLocaleString()}`;
+const disc = (o,c) => Math.round((1-c/o)*100);
+
+// ── SVG ICONS ──
+const SVGS = {
+  search:`<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>`,
+  cart:`<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>`,
+  heart:`<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>`,
+  user:`<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>`,
+  x:`<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>`,
+  plus:`<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>`,
+  minus:`<line x1="5" y1="12" x2="19" y2="12"/>`,
+  trash:`<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>`,
+  bot:`<rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/>`,
+  send:`<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>`,
+  package:`<line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>`,
+  check:`<polyline points="20 6 9 17 4 12"/>`,
+  chevronRight:`<polyline points="9 18 15 12 9 6"/>`,
+  chevronDown:`<polyline points="6 9 12 15 18 9"/>`,
+  chevronLeft:`<polyline points="15 18 9 12 15 6"/>`,
+  filter:`<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>`,
+  truck:`<rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>`,
+  sparkle:`<path d="M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5z"/><path d="M19 15l.75 2.25L22 18l-2.25.75L19 21l-.75-2.25L16 18l2.25-.75z"/><path d="M5 3l.75 2.25L8 6l-2.25.75L5 9l-.75-2.25L2 6l2.25-.75z"/>`,
+  tag:`<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>`,
+  logout:`<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>`,
+  shield:`<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>`,
+  settings:`<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>`,
+  gift:`<polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>`,
+  eye:`<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>`,
+  eyeOff:`<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>`,
+  mail:`<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>`,
+  lock:`<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>`,
+  phone:`<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.56 1.1h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.6a16 16 0 0 0 6 6l.88-.88a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.73 16z"/>`,
+  arrowRight:`<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>`,
+  info:`<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>`,
+  star:``,
+};
+
+const Icon = ({name,size=18,color="currentColor",fill="none",style={}}) => {
+  if(name==="star") return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={color} stroke={color} strokeWidth="0.5" style={{display:"inline-flex",...style}}>
+      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+    </svg>
+  );
+  if(name==="heartFill") return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={color} stroke={color} strokeWidth="1.75" style={{display:"inline-flex",...style}}>
+      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+    </svg>
+  );
+  if(name==="google") return (
+    <svg width={size} height={size} viewBox="0 0 24 24" style={{display:"inline-flex",...style}}>
+      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+    </svg>
+  );
+  const d = SVGS[name]||"";
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" style={{display:"inline-flex",...style}} dangerouslySetInnerHTML={{__html:d}}/>
+  );
+};
+
+// ── PRIMITIVES ──
+const Badge = ({children,color=C.terracotta}) => (
+  <span style={{display:"inline-block",padding:"2px 8px",borderRadius:99,fontSize:10,fontWeight:700,letterSpacing:"0.08em",textTransform:"uppercase",background:`${color}18`,color,border:`1px solid ${color}28`}}>{children}</span>
+);
+const Stars = ({rating,reviews,size=12}) => (
+  <div style={{display:"flex",alignItems:"center",gap:3}}>
+    {[1,2,3,4,5].map(i=><Icon key={i} name="star" size={size} color={i<=Math.round(rating)?C.gold:C.textFaint}/>)}
+    <span style={{fontSize:11,color:C.textMuted,marginLeft:3}}>{rating} ({reviews?.toLocaleString()})</span>
+  </div>
+);
+const Btn = ({children,variant="primary",size="md",onClick,style={},disabled,type="button"}) => {
+  const v={primary:{background:C.accent,color:"#FFF",border:`1px solid ${C.accent}`},secondary:{background:"transparent",color:C.text,border:`1px solid ${C.borderStrong}`},ghost:{background:"transparent",color:C.textMuted,border:"1px solid transparent"},danger:{background:C.blushDim,color:C.blush,border:`1px solid ${C.blush}40`},warm:{background:C.terracotta,color:"#FFF",border:`1px solid ${C.terracotta}`},outline:{background:"transparent",color:C.accent,border:`1.5px solid ${C.accent}`}};
+  const s={sm:{padding:"7px 16px",fontSize:12},md:{padding:"10px 22px",fontSize:13},lg:{padding:"13px 30px",fontSize:14}};
+  return <button type={type} onClick={onClick} disabled={disabled} style={{...v[variant],...s[size],borderRadius:8,fontWeight:600,cursor:disabled?"not-allowed":"pointer",opacity:disabled?0.45:1,transition:"all 0.2s",fontFamily:"inherit",letterSpacing:"0.03em",...style}} onMouseEnter={e=>{if(!disabled){e.currentTarget.style.transform="translateY(-1px)";e.currentTarget.style.boxShadow=`0 6px 18px ${C.shadowMd}`;}}} onMouseLeave={e=>{e.currentTarget.style.transform="translateY(0)";e.currentTarget.style.boxShadow="none";}}>{children}</button>;
+};
+const Toast = ({msg,type="success"}) => msg?(
+  <div style={{position:"fixed",top:80,right:20,zIndex:9999,background:type==="success"?C.sageDim:C.blushDim,border:`1px solid ${type==="success"?C.sage:C.blush}40`,color:type==="success"?C.sage:C.blush,borderRadius:10,padding:"10px 16px",fontSize:13,fontWeight:500,display:"flex",alignItems:"center",gap:8,boxShadow:`0 8px 24px ${C.shadowMd}`,animation:"toastIn 0.3s ease",fontFamily:"sans-serif"}}>
+    <Icon name="check" size={14}/>{msg}
+  </div>
+):null;
+const Divider = ({label}) => (
+  <div style={{display:"flex",alignItems:"center",gap:12,margin:"20px 0"}}>
+    <div style={{flex:1,height:1,background:C.border}}/>
+    <span style={{fontSize:11,color:C.textFaint,letterSpacing:"0.06em",fontFamily:"sans-serif",whiteSpace:"nowrap"}}>{label}</span>
+    <div style={{flex:1,height:1,background:C.border}}/>
+  </div>
+);
+const Card = ({children,style={},onClick,hover=true}) => (
+  <div onClick={onClick} style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:14,overflow:"hidden",transition:"all 0.25s",cursor:onClick?"pointer":"default",boxShadow:`0 2px 8px ${C.shadow}`,...style}}
+    onMouseEnter={e=>{if(hover&&onClick){e.currentTarget.style.borderColor=C.borderStrong;e.currentTarget.style.transform="translateY(-3px)";e.currentTarget.style.boxShadow=`0 12px 36px ${C.shadowLg}`;}}}
+    onMouseLeave={e=>{if(hover&&onClick){e.currentTarget.style.borderColor=C.border;e.currentTarget.style.transform="translateY(0)";e.currentTarget.style.boxShadow=`0 2px 8px ${C.shadow}`;}}}
+  >{children}</div>
+);
+
+// ── AUTH FIELD ──
+const AuthField = ({label,type="text",placeholder,value,onChange,icon,rightIcon,onRightClick,error,hint}) => (
+  <div style={{marginBottom:18}}>
+    <label style={{display:"block",fontSize:11,fontWeight:600,color:C.textMid,letterSpacing:"0.08em",textTransform:"uppercase",marginBottom:7,fontFamily:"sans-serif"}}>{label}</label>
+    <div style={{position:"relative"}}>
+      {icon&&<span style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",color:error?C.blush:C.textFaint,pointerEvents:"none",display:"flex"}}><Icon name={icon} size={15}/></span>}
+      <input type={type} placeholder={placeholder} value={value} onChange={onChange}
+        style={{width:"100%",padding:`11px ${rightIcon?"40px":"14px"} 11px ${icon?"40px":"14px"}`,background:error?`rgba(212,132,122,0.04)`:C.surface,border:`1.5px solid ${error?C.blush:C.border}`,borderRadius:10,color:C.text,fontSize:14,outline:"none",fontFamily:"sans-serif",boxSizing:"border-box",transition:"all 0.2s",boxShadow:`inset 0 1px 3px ${C.shadow}`}}
+        onFocus={e=>{e.target.style.borderColor=error?C.blush:C.accentSoft;e.target.style.boxShadow=`0 0 0 3px ${error?C.blushDim:C.accentDim}`;}}
+        onBlur={e=>{e.target.style.borderColor=error?C.blush:C.border;e.target.style.boxShadow=`inset 0 1px 3px ${C.shadow}`;}}
+      />
+      {rightIcon&&<button type="button" onClick={onRightClick} style={{position:"absolute",right:12,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",color:C.textFaint,display:"flex",padding:2}}><Icon name={rightIcon} size={15}/></button>}
+    </div>
+    {error&&<p style={{fontSize:11,color:C.blush,marginTop:5,fontFamily:"sans-serif",display:"flex",alignItems:"center",gap:4}}><Icon name="info" size={11} color={C.blush}/>{error}</p>}
+    {hint&&!error&&<p style={{fontSize:11,color:C.textFaint,marginTop:5,fontFamily:"sans-serif"}}>{hint}</p>}
+  </div>
+);
+const Field = ({placeholder,value,onChange,type="text",icon}) => (
+  <div style={{position:"relative",width:"100%"}}>
+    {icon&&<span style={{position:"absolute",left:11,top:"50%",transform:"translateY(-50%)",color:C.textFaint,pointerEvents:"none",display:"flex"}}><Icon name={icon} size={15}/></span>}
+    <input type={type} placeholder={placeholder} value={value} onChange={onChange}
+      style={{width:"100%",padding:`9px ${icon?"36px":"13px"} 9px ${icon?"36px":"13px"}`,background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,color:C.text,fontSize:13,outline:"none",fontFamily:"sans-serif",boxSizing:"border-box",transition:"all 0.2s",boxShadow:`inset 0 1px 3px ${C.shadow}`}}
+      onFocus={e=>{e.target.style.borderColor=C.accentSoft;e.target.style.boxShadow=`0 0 0 3px ${C.accentDim}`;}}
+      onBlur={e=>{e.target.style.borderColor=C.border;e.target.style.boxShadow=`inset 0 1px 3px ${C.shadow}`;}}
+    />
+  </div>
+);
+
+// ── PASSWORD STRENGTH ──
+const PasswordStrength = ({password}) => {
+  const checks=[{label:"8+ characters",pass:password.length>=8},{label:"Uppercase",pass:/[A-Z]/.test(password)},{label:"Number",pass:/[0-9]/.test(password)},{label:"Special char",pass:/[!@#$%^&*]/.test(password)}];
+  const score=checks.filter(c=>c.pass).length;
+  const levels=["","Weak","Fair","Good","Strong"];
+  const colors=["",C.blush,"#D4A644",C.sage,C.sage];
+  if(!password)return null;
+  return(
+    <div style={{marginTop:8}}>
+      <div style={{display:"flex",gap:4,marginBottom:6}}>{[1,2,3,4].map(i=><div key={i} style={{flex:1,height:3,borderRadius:99,background:i<=score?colors[score]:C.border,transition:"all 0.3s"}}/>)}</div>
+      <div style={{marginBottom:8}}><span style={{fontSize:11,color:colors[score]||C.textFaint,fontWeight:600,fontFamily:"sans-serif"}}>{levels[score]||"Too weak"}</span></div>
+      <div style={{display:"flex",flexWrap:"wrap",gap:6}}>{checks.map(c=><div key={c.label} style={{display:"flex",alignItems:"center",gap:4,fontSize:11,color:c.pass?C.sage:C.textFaint,fontFamily:"sans-serif"}}><Icon name={c.pass?"check":"x"} size={10} color={c.pass?C.sage:C.textFaint}/>{c.label}</div>)}</div>
+    </div>
+  );
+};
+
+// ── AUTH LEFT PANEL ──
+const AuthLeft = ({mode}) => (
+  <div style={{width:"45%",minWidth:380,background:"linear-gradient(160deg,rgba(243,240,235,1) 0%,rgba(235,230,222,1) 100%)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:60,position:"relative",overflow:"hidden"}}>
+    <div style={{position:"absolute",top:-120,right:-120,width:500,height:500,borderRadius:"50%",background:"rgba(196,113,74,0.06)"}}/>
+    <div style={{position:"absolute",bottom:-100,left:-80,width:400,height:400,borderRadius:"50%",background:"rgba(107,143,113,0.07)"}}/>
+    <div style={{position:"relative",zIndex:1,textAlign:"center",maxWidth:360}}>
+      <div style={{fontSize:13,color:C.terracotta,letterSpacing:"0.3em",textTransform:"uppercase",fontFamily:"Georgia,serif",marginBottom:28}}>MAAREE</div>
+      {mode==="login"?(
+        <>
+          <h2 style={{fontSize:34,fontWeight:400,color:C.text,lineHeight:1.2,marginBottom:18,fontFamily:"Georgia,serif"}}>Everything you love,<br/><em style={{fontStyle:"italic",color:C.accentSoft}}>in one place.</em></h2>
+          <p style={{fontSize:13,color:C.textMuted,lineHeight:1.8,fontFamily:"sans-serif",marginBottom:36}}>Millions of curated products. AI-powered recommendations. Free delivery on orders over $50.</p>
+          <div style={{display:"flex",flexDirection:"column",gap:12}}>
+            {[{icon:"sparkle",label:"AI-powered personal shopping"},{icon:"truck",label:"Free shipping on $50+ orders"},{icon:"shield",label:"30-day hassle-free returns"}].map(f=>(
+              <div key={f.label} style={{display:"flex",alignItems:"center",gap:12,padding:"11px 14px",background:"rgba(255,255,255,0.6)",borderRadius:12,border:`1px solid ${C.border}`}}>
+                <div style={{width:30,height:30,background:C.terracottaDim,borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Icon name={f.icon} size={14} color={C.terracotta}/></div>
+                <span style={{fontSize:12,color:C.textMid,fontFamily:"sans-serif"}}>{f.label}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      ):(
+        <>
+          <h2 style={{fontSize:32,fontWeight:400,color:C.text,lineHeight:1.2,marginBottom:14,fontFamily:"Georgia,serif"}}>Join Maaree today.<br/><em style={{fontStyle:"italic",color:C.accentSoft}}>Shop smarter.</em></h2>
+          <p style={{fontSize:12,color:C.textMuted,lineHeight:1.8,fontFamily:"sans-serif",marginBottom:28}}>Create your free account and get access to millions of products, exclusive deals, and our AI assistant.</p>
+          <div style={{display:"flex",flexDirection:"column",gap:9}}>
+            {[{icon:"sparkle",label:"Free AI shopping assistant"},{icon:"gift",label:"Welcome gift: 15% off first order"},{icon:"truck",label:"Free shipping on $50+ orders"},{icon:"shield",label:"Secure & private — always"}].map(f=>(
+              <div key={f.label} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 13px",background:"rgba(255,255,255,0.55)",borderRadius:10,border:`1px solid ${C.border}`}}>
+                <Icon name={f.icon} size={13} color={C.terracotta}/>
+                <span style={{fontSize:12,color:C.textMid,fontFamily:"sans-serif"}}>{f.label}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  </div>
+);
+
+// ── LOGIN PAGE ──
+const LoginPage = ({onLogin,onGoRegister,notify,users}) => {
+  const [email,setEmail]=useState("");
+  const [password,setPassword]=useState("");
+  const [showPw,setShowPw]=useState(false);
+  const [errors,setErrors]=useState({});
+  const [loading,setLoading]=useState(false);
+  const [rememberMe,setRememberMe]=useState(false);
+  const validate=()=>{const e={};if(!email)e.email="Email is required";else if(!/\S+@\S+\.\S+/.test(email))e.email="Please enter a valid email";if(!password)e.password="Password is required";else if(password.length<6)e.password="Password must be at least 6 characters";return e;};
+  const handleSubmit=async()=>{const e=validate();if(Object.keys(e).length){setErrors(e);return;}setLoading(true);await new Promise(r=>setTimeout(r,1000));const found=users.find(u=>u.email===email&&u.password===password);if(found){notify(`Welcome back, ${found.name.split(" ")[0]}! 👋`);onLogin(found);}else{setErrors({password:"Invalid email or password. Try alex@maaree.com / password123"});setLoading(false);}};
+  return(
+    <div style={{minHeight:"100vh",background:C.bg,display:"flex"}}>
+      <AuthLeft mode="login"/>
+      <div style={{flex:1,background:C.surface,display:"flex",flexDirection:"column",justifyContent:"center",alignItems:"center",padding:"48px 40px",overflowY:"auto"}}>
+        <div style={{width:"100%",maxWidth:440}}>
+          <div style={{marginBottom:32}}>
+            <p style={{fontSize:10,color:C.terracotta,letterSpacing:"0.2em",textTransform:"uppercase",fontWeight:600,marginBottom:8,fontFamily:"sans-serif"}}>Welcome back</p>
+            <h1 style={{fontSize:26,fontWeight:400,color:C.text,marginBottom:6,fontFamily:"Georgia,serif"}}>Sign in to Maaree</h1>
+            <p style={{fontSize:13,color:C.textMuted,fontFamily:"sans-serif"}}>Don't have an account?{" "}<button onClick={onGoRegister} style={{background:"none",border:"none",color:C.terracotta,fontWeight:600,cursor:"pointer",fontFamily:"sans-serif",fontSize:13,padding:0,textDecoration:"underline"}}>Create one free</button></p>
+          </div>
+          <Divider label="or sign in with email"/>
+          <AuthField label="Email address" type="email" placeholder="you@example.com" value={email} onChange={e=>{setEmail(e.target.value);setErrors(er=>({...er,email:""}));}} icon="mail" error={errors.email}/>
+          <AuthField label="Password" type={showPw?"text":"password"} placeholder="Enter your password" value={password} onChange={e=>{setPassword(e.target.value);setErrors(er=>({...er,password:""}));}} icon="lock" rightIcon={showPw?"eyeOff":"eye"} onRightClick={()=>setShowPw(s=>!s)} error={errors.password}/>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:22,marginTop:-4}}>
+            <label style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer"}}>
+              <div onClick={()=>setRememberMe(r=>!r)} style={{width:18,height:18,border:`1.5px solid ${rememberMe?C.accent:C.border}`,borderRadius:5,background:rememberMe?C.accent:"transparent",display:"flex",alignItems:"center",justifyContent:"center",transition:"all 0.15s",flexShrink:0,cursor:"pointer"}}>{rememberMe&&<Icon name="check" size={11} color="#fff"/>}</div>
+              <span style={{fontSize:12,color:C.textMuted,fontFamily:"sans-serif"}}>Remember me</span>
+            </label>
+            <button style={{background:"none",border:"none",fontSize:12,color:C.terracotta,cursor:"pointer",fontFamily:"sans-serif",textDecoration:"underline"}}>Forgot password?</button>
+          </div>
+          <Btn onClick={handleSubmit} style={{width:"100%",marginBottom:16}} size="lg" disabled={loading}>
+            {loading?<span style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8}}><div style={{width:14,height:14,border:"2px solid rgba(255,255,255,0.3)",borderTopColor:"#fff",borderRadius:"50%",animation:"spin 0.7s linear infinite"}}/>Signing in…</span>:<span style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,letterSpacing:"0.06em",textTransform:"uppercase",fontSize:12,fontFamily:"sans-serif"}}>Sign In <Icon name="arrowRight" size={14}/></span>}
+          </Btn>
+          <div style={{padding:"12px 14px",background:C.terracottaDim,border:`1px solid ${C.terracotta}28`,borderRadius:10,marginBottom:16}}>
+            <p style={{fontSize:11,color:C.terracotta,fontFamily:"sans-serif",marginBottom:3,fontWeight:600}}>Demo credentials</p>
+            <p style={{fontSize:11,color:C.textMid,fontFamily:"sans-serif"}}>📧 alex@maaree.com &nbsp;·&nbsp; 🔑 password123</p>
+          </div>
+          <p style={{fontSize:11,color:C.textFaint,textAlign:"center",fontFamily:"sans-serif",lineHeight:1.7}}>By signing in, you agree to Maaree's <span style={{color:C.textMuted,textDecoration:"underline",cursor:"pointer"}}>Terms</span> and <span style={{color:C.textMuted,textDecoration:"underline",cursor:"pointer"}}>Privacy Policy</span>.</p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ── REGISTER PAGE ──
+const RegisterPage = ({onRegister,onGoLogin,notify,users}) => {
+  const [step,setStep]=useState(1);
+  const [form,setForm]=useState({firstName:"",lastName:"",email:"",phone:"",password:"",confirmPassword:"",agree:false,newsletter:true});
+  const [showPw,setShowPw]=useState(false);
+  const [showCPw,setShowCPw]=useState(false);
+  const [errors,setErrors]=useState({});
+  const [loading,setLoading]=useState(false);
+  const set=(k)=>(e)=>{setForm(f=>({...f,[k]:e.target.value}));setErrors(er=>({...er,[k]:""}));};
+  const validateStep1=()=>{const e={};if(!form.firstName.trim())e.firstName="First name is required";if(!form.lastName.trim())e.lastName="Last name is required";if(!form.email)e.email="Email is required";else if(!/\S+@\S+\.\S+/.test(form.email))e.email="Enter a valid email";else if(users.find(u=>u.email===form.email))e.email="An account with this email already exists";if(form.phone&&!/^\+?[\d\s\-()]{7,}$/.test(form.phone))e.phone="Enter a valid phone number";return e;};
+  const validateStep2=()=>{const e={};if(!form.password)e.password="Password is required";else if(form.password.length<8)e.password="Password must be at least 8 characters";if(!form.confirmPassword)e.confirmPassword="Please confirm your password";else if(form.password!==form.confirmPassword)e.confirmPassword="Passwords do not match";if(!form.agree)e.agree="You must accept the terms to continue";return e;};
+  const nextStep=()=>{const e=validateStep1();if(Object.keys(e).length){setErrors(e);return;}setStep(2);};
+  const handleSubmit=async()=>{const e=validateStep2();if(Object.keys(e).length){setErrors(e);return;}setLoading(true);await new Promise(r=>setTimeout(r,1200));const newUser={name:`${form.firstName} ${form.lastName}`,email:form.email,password:form.password,phone:form.phone,joined:new Date().toLocaleDateString("en-US",{month:"long",year:"numeric"})};notify(`Welcome to Maaree, ${form.firstName}! 🎉`);onRegister(newUser);};
+  const steps=["Personal Info","Security","Done"];
+  return(
+    <div style={{minHeight:"100vh",background:C.bg,display:"flex"}}>
+      <div style={{width:"45%",minWidth:380,background:"linear-gradient(160deg,rgba(243,240,235,1) 0%,rgba(235,230,222,1) 100%)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:52,position:"relative",overflow:"hidden"}}>
+        <div style={{position:"absolute",top:-120,right:-120,width:500,height:500,borderRadius:"50%",background:"rgba(196,113,74,0.06)"}}/>
+        <div style={{position:"absolute",bottom:-100,left:-80,width:400,height:400,borderRadius:"50%",background:"rgba(107,143,113,0.07)"}}/>
+        <div style={{position:"relative",zIndex:1,textAlign:"center",maxWidth:360}}>
+          <div style={{fontSize:13,color:C.terracotta,letterSpacing:"0.3em",textTransform:"uppercase",fontFamily:"Georgia,serif",marginBottom:24}}>MAAREE</div>
+          <h2 style={{fontSize:30,fontWeight:400,color:C.text,lineHeight:1.2,marginBottom:14,fontFamily:"Georgia,serif"}}>Join Maaree today.<br/><em style={{fontStyle:"italic",color:C.accentSoft}}>Shop smarter.</em></h2>
+          <p style={{fontSize:12,color:C.textMuted,lineHeight:1.8,fontFamily:"sans-serif",marginBottom:28}}>Create your free account and get access to millions of products.</p>
+          <div style={{display:"flex",justifyContent:"center",alignItems:"center",gap:0,marginBottom:28}}>
+            {steps.map((s,i)=>(
+              <div key={s} style={{display:"flex",alignItems:"center"}}>
+                <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:5}}>
+                  <div style={{width:30,height:30,borderRadius:"50%",background:i<step?C.sage:i===step-1?C.terracotta:C.border,display:"flex",alignItems:"center",justifyContent:"center",border:`2px solid ${i<step?C.sage:i===step-1?C.terracotta:C.border}`,transition:"all 0.4s"}}>
+                    {i<step?<Icon name="check" size={13} color="#fff"/>:<span style={{fontSize:11,fontWeight:700,color:i===step-1?"#fff":C.textFaint,fontFamily:"sans-serif"}}>{i+1}</span>}
+                  </div>
+                  <span style={{fontSize:9,color:i===step-1?C.terracotta:i<step?C.sage:C.textFaint,fontWeight:600,letterSpacing:"0.06em",textTransform:"uppercase",fontFamily:"sans-serif",whiteSpace:"nowrap"}}>{s}</span>
+                </div>
+                {i<steps.length-1&&<div style={{width:40,height:2,background:i<step-1?C.sage:C.border,margin:"0 5px",marginBottom:18,transition:"all 0.4s"}}/>}
+              </div>
+            ))}
+          </div>
+          <div style={{display:"flex",flexDirection:"column",gap:9}}>
+            {[{icon:"sparkle",label:"Free AI shopping assistant"},{icon:"gift",label:"15% off your first order"},{icon:"truck",label:"Free shipping on $50+"},{icon:"shield",label:"Secure & private — always"}].map(f=>(
+              <div key={f.label} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 13px",background:"rgba(255,255,255,0.55)",borderRadius:10,border:`1px solid ${C.border}`}}>
+                <Icon name={f.icon} size={13} color={C.terracotta}/>
+                <span style={{fontSize:12,color:C.textMid,fontFamily:"sans-serif"}}>{f.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div style={{flex:1,background:C.surface,display:"flex",flexDirection:"column",justifyContent:"center",alignItems:"center",padding:"48px 40px",overflowY:"auto"}}>
+        <div style={{width:"100%",maxWidth:440}}>
+          <div style={{marginBottom:26}}>
+            <p style={{fontSize:10,color:C.terracotta,letterSpacing:"0.2em",textTransform:"uppercase",fontWeight:600,marginBottom:8,fontFamily:"sans-serif"}}>Step {step} of 2</p>
+            <h1 style={{fontSize:24,fontWeight:400,color:C.text,marginBottom:6,fontFamily:"Georgia,serif"}}>{step===1?"Tell us about yourself":"Secure your account"}</h1>
+            <p style={{fontSize:13,color:C.textMuted,fontFamily:"sans-serif"}}>
+              {step===1&&<>Already have an account?{" "}<button onClick={onGoLogin} style={{background:"none",border:"none",color:C.terracotta,fontWeight:600,cursor:"pointer",fontFamily:"sans-serif",fontSize:13,padding:0,textDecoration:"underline"}}>Sign in instead</button></>}
+              {step===2&&<button onClick={()=>setStep(1)} style={{background:"none",border:"none",color:C.terracotta,fontWeight:600,cursor:"pointer",fontFamily:"sans-serif",fontSize:13,padding:0,display:"flex",alignItems:"center",gap:4}}><Icon name="chevronLeft" size={13} color={C.terracotta}/>Back to step 1</button>}
+            </p>
+          </div>
+          {step===1&&(
+            <>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
+                <AuthField label="First name" placeholder="Alex" value={form.firstName} onChange={set("firstName")} icon="user" error={errors.firstName}/>
+                <AuthField label="Last name" placeholder="Johnson" value={form.lastName} onChange={set("lastName")} error={errors.lastName}/>
+              </div>
+              <AuthField label="Email address" type="email" placeholder="you@example.com" value={form.email} onChange={set("email")} icon="mail" error={errors.email}/>
+              <AuthField label="Phone (optional)" type="tel" placeholder="+1 (555) 000-0000" value={form.phone} onChange={set("phone")} icon="phone" error={errors.phone} hint="We'll only contact you for order updates"/>
+<Btn onClick={nextStep} style={{width:"100%"}} size="lg"><span style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,letterSpacing:"0.06em",textTransform:"uppercase",fontSize:12,fontFamily:"sans-serif"}}>Continue <Icon name="arrowRight" size={14}/></span></Btn>
+            </>
+          )}
+          {step===2&&(
+            <>
+              <div style={{padding:"11px 14px",background:C.surfaceDeep,border:`1px solid ${C.border}`,borderRadius:10,marginBottom:18,display:"flex",alignItems:"center",gap:10}}>
+                <div style={{width:34,height:34,background:C.terracottaDim,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,flexShrink:0,fontWeight:700,color:C.terracotta,fontFamily:"Georgia,serif"}}>{form.firstName[0]||"?"}{form.lastName[0]||""}</div>
+                <div><div style={{fontSize:13,fontWeight:600,color:C.text,fontFamily:"Georgia,serif"}}>{form.firstName} {form.lastName}</div><div style={{fontSize:11,color:C.textMuted,fontFamily:"sans-serif"}}>{form.email}</div></div>
+                <button onClick={()=>setStep(1)} style={{marginLeft:"auto",background:"none",border:"none",color:C.terracotta,fontSize:11,cursor:"pointer",fontFamily:"sans-serif",textDecoration:"underline"}}>Edit</button>
+              </div>
+              <AuthField label="Password" type={showPw?"text":"password"} placeholder="Create a strong password" value={form.password} onChange={e=>{set("password")(e);}} icon="lock" rightIcon={showPw?"eyeOff":"eye"} onRightClick={()=>setShowPw(s=>!s)} error={errors.password}/>
+              {form.password&&<div style={{marginTop:-10,marginBottom:18}}><PasswordStrength password={form.password}/></div>}
+              <AuthField label="Confirm password" type={showCPw?"text":"password"} placeholder="Repeat your password" value={form.confirmPassword} onChange={set("confirmPassword")} icon="lock" rightIcon={showCPw?"eyeOff":"eye"} onRightClick={()=>setShowCPw(s=>!s)} error={errors.confirmPassword}/>
+              <label style={{display:"flex",alignItems:"flex-start",gap:10,cursor:"pointer",marginBottom:12}}>
+                <div onClick={()=>setForm(f=>({...f,newsletter:!f.newsletter}))} style={{width:18,height:18,border:`1.5px solid ${form.newsletter?C.accent:C.border}`,borderRadius:5,background:form.newsletter?C.accent:"transparent",display:"flex",alignItems:"center",justifyContent:"center",transition:"all 0.15s",flexShrink:0,marginTop:1,cursor:"pointer"}}>{form.newsletter&&<Icon name="check" size={11} color="#fff"/>}</div>
+                <span style={{fontSize:12,color:C.textMuted,fontFamily:"sans-serif",lineHeight:1.5}}>Subscribe to Maaree updates — exclusive deals and new arrivals.</span>
+              </label>
+              <label style={{display:"flex",alignItems:"flex-start",gap:10,cursor:"pointer",marginBottom:4}}>
+                <div onClick={()=>{setForm(f=>({...f,agree:!f.agree}));setErrors(er=>({...er,agree:""}));}} style={{width:18,height:18,border:`1.5px solid ${errors.agree?C.blush:form.agree?C.accent:C.border}`,borderRadius:5,background:form.agree?C.accent:"transparent",display:"flex",alignItems:"center",justifyContent:"center",transition:"all 0.15s",flexShrink:0,marginTop:1,cursor:"pointer"}}>{form.agree&&<Icon name="check" size={11} color="#fff"/>}</div>
+                <span style={{fontSize:12,color:C.textMuted,fontFamily:"sans-serif",lineHeight:1.5}}>I agree to Maaree's <span style={{color:C.terracotta,textDecoration:"underline",cursor:"pointer"}}>Terms</span> and <span style={{color:C.terracotta,textDecoration:"underline",cursor:"pointer"}}>Privacy Policy</span>.</span>
+              </label>
+              {errors.agree&&<p style={{fontSize:11,color:C.blush,marginBottom:10,fontFamily:"sans-serif",display:"flex",alignItems:"center",gap:4}}><Icon name="info" size={11} color={C.blush}/>{errors.agree}</p>}
+              <Btn onClick={handleSubmit} style={{width:"100%",marginTop:10}} size="lg" disabled={loading}>
+                {loading?<span style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8}}><div style={{width:14,height:14,border:"2px solid rgba(255,255,255,0.3)",borderTopColor:"#fff",borderRadius:"50%",animation:"spin 0.7s linear infinite"}}/>Creating account…</span>:<span style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,letterSpacing:"0.06em",textTransform:"uppercase",fontSize:12,fontFamily:"sans-serif"}}>Create Account <Icon name="arrowRight" size={14}/></span>}
+              </Btn>
+              <div style={{marginTop:14,padding:"10px 13px",background:C.sageDim,border:`1px solid ${C.sage}28`,borderRadius:10}}>
+                <p style={{fontSize:11,color:C.sage,fontFamily:"sans-serif",display:"flex",alignItems:"center",gap:5}}><Icon name="shield" size={12} color={C.sage}/>Your data is encrypted and never sold to third parties.</p>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ── PRODUCT CARD ──
+const ProductCard = ({product,onAdd,onWish,wishlist,onView}) => {
+  const wished=wishlist.includes(product.id);
+  const d=disc(product.originalPrice,product.price);
+  return(
+    <Card onClick={()=>onView(product)}>
+      <div style={{position:"relative",background:"linear-gradient(150deg,rgba(250,248,245,1),rgba(243,240,235,1))",height:200,overflow:"hidden",borderBottom:`1px solid ${C.border}`}}>
+        <img src={product.image} alt={product.name} style={{width:"100%",height:"100%",objectFit:"cover",position:"absolute",inset:0}} onError={e=>{e.target.style.display="none";e.target.nextSibling.style.display="flex";}} />
+        <div style={{display:"none",width:"100%",height:"100%",alignItems:"center",justifyContent:"center",fontSize:48,position:"absolute",inset:0}}>📦</div>
+        <div style={{position:"absolute",top:10,left:10,zIndex:1}}><Badge color={C.terracotta}>{product.badge}</Badge></div>
+        <button onClick={e=>{e.stopPropagation();onWish(product.id);}} style={{position:"absolute",top:10,right:10,zIndex:1,background:C.surface,border:`1px solid ${C.border}`,borderRadius:7,padding:"5px 7px",cursor:"pointer",display:"flex",transition:"all 0.2s",boxShadow:`0 1px 4px ${C.shadow}`}}><Icon name={wished?"heartFill":"heart"} size={13} color={wished?C.blush:C.textFaint}/></button>
+        {d>0&&<div style={{position:"absolute",bottom:10,right:10,zIndex:1}}><Badge color={C.sage}>−{d}%</Badge></div>}
+      </div>
+      <div style={{padding:"14px 16px 16px"}}>
+        <div style={{fontSize:9,color:C.textFaint,marginBottom:4,textTransform:"uppercase",letterSpacing:"0.12em",fontWeight:600,fontFamily:"sans-serif"}}>{product.category}</div>
+        <div style={{fontSize:13,fontWeight:600,color:C.text,marginBottom:7,lineHeight:1.35,fontFamily:"Georgia,serif"}}>{product.name}</div>
+        <Stars rating={product.rating} reviews={product.reviews}/>
+        <div style={{display:"flex",alignItems:"baseline",gap:7,marginTop:10,marginBottom:11}}>
+          <span style={{fontSize:18,fontWeight:700,color:C.text,fontFamily:"Georgia,serif"}}>{fp(product.price)}</span>
+          <span style={{fontSize:11,color:C.textFaint,textDecoration:"line-through",fontFamily:"sans-serif"}}>{fp(product.originalPrice)}</span>
+        </div>
+        <div style={{fontSize:10,color:product.stock<10?C.blush:C.sage,marginBottom:11,fontWeight:600,fontFamily:"sans-serif",textTransform:"uppercase",letterSpacing:"0.06em"}}>{product.stock<10?`⚡ Only ${product.stock} left`:`✓ In stock`}</div>
+        <Btn onClick={e=>{e.stopPropagation();onAdd(product);}} style={{width:"100%"}} size="sm"><span style={{display:"flex",alignItems:"center",justifyContent:"center",gap:5}}><Icon name="cart" size={12}/>Add to Cart</span></Btn>
+      </div>
+    </Card>
+  );
+};
+
+// ── PRODUCT MODAL ──
+const ProductDetail = ({product,onClose,onAdd,onWish,wishlist}) => {
+  const [qty,setQty]=useState(1);
+  const wished=wishlist.includes(product?.id);
+  if(!product)return null;
+  return(
+    <div style={{position:"fixed",inset:0,zIndex:1000,background:"rgba(250,248,245,0.75)",backdropFilter:"blur(12px)",display:"flex",alignItems:"center",justifyContent:"center",padding:20}} onClick={onClose}>
+      <div onClick={e=>e.stopPropagation()} style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:20,maxWidth:760,width:"100%",maxHeight:"90vh",overflow:"auto",position:"relative",boxShadow:`0 40px 100px ${C.shadowLg}`}}>
+        <button onClick={onClose} style={{position:"absolute",top:14,right:14,zIndex:1,background:C.bgWarm,border:`1px solid ${C.border}`,borderRadius:7,padding:"5px 7px",cursor:"pointer",color:C.textMuted,display:"flex"}}><Icon name="x" size={14}/></button>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr"}}>
+          <div style={{background:"linear-gradient(150deg,rgba(250,248,245,1),rgba(243,240,235,1))",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:40,borderRadius:"20px 0 0 20px",borderRight:`1px solid ${C.border}`}}>
+            <img src={product.image} alt={product.name} style={{width:200,height:200,objectFit:"cover",borderRadius:12}} onError={e=>{e.target.style.display="none";}}/>
+            <div style={{marginTop:16,display:"flex",gap:6}}><Badge color={C.terracotta}>{product.badge}</Badge><Badge color={C.sage}>−{disc(product.originalPrice,product.price)}%</Badge></div>
+          </div>
+          <div style={{padding:32}}>
+            <div style={{fontSize:9,color:C.textFaint,textTransform:"uppercase",letterSpacing:"0.12em",fontWeight:600,marginBottom:8,fontFamily:"sans-serif"}}>{product.category}</div>
+            <h2 style={{fontSize:19,fontWeight:400,color:C.text,marginBottom:10,lineHeight:1.3,fontFamily:"Georgia,serif"}}>{product.name}</h2>
+            <Stars rating={product.rating} reviews={product.reviews}/>
+            <p style={{fontSize:13,color:C.textMuted,margin:"12px 0",lineHeight:1.75,fontFamily:"sans-serif"}}>{product.description}</p>
+            <div style={{display:"flex",gap:5,flexWrap:"wrap",marginBottom:14}}>{product.tags.map(t=><Badge key={t} color={C.accentSoft}>{t}</Badge>)}</div>
+            <div style={{display:"flex",alignItems:"baseline",gap:10,marginBottom:6}}>
+              <span style={{fontSize:24,fontWeight:700,color:C.text,fontFamily:"Georgia,serif"}}>{fp(product.price)}</span>
+              <span style={{fontSize:13,color:C.textFaint,textDecoration:"line-through"}}>{fp(product.originalPrice)}</span>
+            </div>
+            <div style={{fontSize:11,color:product.stock<10?C.blush:C.sage,marginBottom:16,fontWeight:600,textTransform:"uppercase",letterSpacing:"0.06em",fontFamily:"sans-serif"}}>{product.stock<10?`⚡ Only ${product.stock} left`:`✓ In Stock`}</div>
+            <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:16}}>
+              <span style={{fontSize:12,color:C.textMuted,fontFamily:"sans-serif"}}>Qty:</span>
+              <div style={{display:"flex",alignItems:"center",border:`1px solid ${C.border}`,borderRadius:8,overflow:"hidden"}}>
+                <button onClick={()=>setQty(q=>Math.max(1,q-1))} style={{padding:"7px 11px",background:C.surfaceDeep,border:"none",color:C.text,cursor:"pointer"}}><Icon name="minus" size={12}/></button>
+                <span style={{padding:"7px 14px",background:C.surface,color:C.text,fontSize:13,fontWeight:700,minWidth:32,textAlign:"center"}}>{qty}</span>
+                <button onClick={()=>setQty(q=>Math.min(product.stock,q+1))} style={{padding:"7px 11px",background:C.surfaceDeep,border:"none",color:C.text,cursor:"pointer"}}><Icon name="plus" size={12}/></button>
+              </div>
+            </div>
+            <div style={{display:"flex",gap:8,flexDirection:"column"}}>
+              <Btn onClick={()=>{for(let i=0;i<qty;i++)onAdd(product);onClose();}} style={{width:"100%"}}><span style={{display:"flex",alignItems:"center",justifyContent:"center",gap:6}}><Icon name="cart" size={13}/>Add {qty} to Cart</span></Btn>
+              <Btn variant={wished?"danger":"secondary"} onClick={()=>onWish(product.id)} style={{width:"100%"}}><span style={{display:"flex",alignItems:"center",justifyContent:"center",gap:6}}><Icon name={wished?"heartFill":"heart"} size={13}/>{wished?"Saved to Wishlist":"Save to Wishlist"}</span></Btn>
+            </div>
+            <div style={{marginTop:16,padding:13,background:C.surfaceDeep,borderRadius:10,display:"flex",flexDirection:"column",gap:8,border:`1px solid ${C.border}`}}>
+              {[{icon:"truck",label:"Free delivery on orders over $50"},{icon:"shield",label:"2-year manufacturer warranty"},{icon:"package",label:"30-day easy returns"}].map(f=>(
+                <div key={f.label} style={{display:"flex",alignItems:"center",gap:9,fontSize:12,color:C.textMuted,fontFamily:"sans-serif"}}><Icon name={f.icon} size={13} color={C.terracotta}/>{f.label}</div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ── CART SIDEBAR ──
+const CartSidebar = ({cart,onClose,onQty,onRemove,onCheckout}) => {
+  const total=cart.reduce((s,i)=>s+i.price*i.qty,0);
+  const count=cart.reduce((s,i)=>s+i.qty,0);
+  return(
+    <div style={{position:"fixed",inset:0,zIndex:900,display:"flex",justifyContent:"flex-end"}}>
+      <div onClick={onClose} style={{flex:1,background:"rgba(250,248,245,0.55)",backdropFilter:"blur(6px)"}}/>
+      <div style={{width:390,background:C.surface,borderLeft:`1px solid ${C.border}`,display:"flex",flexDirection:"column",height:"100vh",boxShadow:`-20px 0 60px ${C.shadowLg}`}}>
+        <div style={{padding:"16px 20px",borderBottom:`1px solid ${C.border}`,display:"flex",justifyContent:"space-between",alignItems:"center",background:C.bgWarm}}>
+          <div><h2 style={{fontSize:17,fontWeight:400,color:C.text,margin:0,fontFamily:"Georgia,serif"}}>Your Cart</h2><span style={{fontSize:11,color:C.textMuted,fontFamily:"sans-serif"}}>{count} item{count!==1?"s":""}</span></div>
+          <button onClick={onClose} style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:7,padding:"5px 7px",cursor:"pointer",color:C.textMuted,display:"flex"}}><Icon name="x" size={14}/></button>
+        </div>
+        <div style={{flex:1,overflow:"auto",padding:"12px 18px",display:"flex",flexDirection:"column",gap:9}}>
+          {cart.length===0&&<div style={{textAlign:"center",paddingTop:80,color:C.textMuted}}><div style={{fontSize:52,marginBottom:14}}>🛒</div><div style={{fontSize:16,fontWeight:400,marginBottom:6,color:C.text,fontFamily:"Georgia,serif"}}>Your cart is empty</div><div style={{fontSize:13,fontFamily:"sans-serif"}}>Add items you love to get started!</div></div>}
+          {cart.map(item=>(
+            <div key={item.id} style={{background:C.bg,borderRadius:12,padding:11,border:`1px solid ${C.border}`,display:"flex",gap:10,alignItems:"center"}}>
+              <div style={{fontSize:30,background:C.surfaceDeep,borderRadius:9,padding:9,flexShrink:0,border:`1px solid ${C.border}`}}>{item.image}</div>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{fontSize:12,fontWeight:600,color:C.text,marginBottom:2,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",fontFamily:"Georgia,serif"}}>{item.name}</div>
+                <div style={{fontSize:13,fontWeight:700,color:C.text,marginBottom:6,fontFamily:"Georgia,serif"}}>{fp(item.price)}</div>
+                <div style={{display:"flex",alignItems:"center",gap:6}}>
+                  <div style={{display:"flex",alignItems:"center",border:`1px solid ${C.border}`,borderRadius:6,overflow:"hidden"}}>
+                    <button onClick={()=>onQty(item.id,item.qty-1)} style={{padding:"3px 8px",background:C.surfaceDeep,border:"none",color:C.text,cursor:"pointer"}}><Icon name="minus" size={11}/></button>
+                    <span style={{padding:"3px 10px",background:C.surface,color:C.text,fontSize:12,fontWeight:700}}>{item.qty}</span>
+                    <button onClick={()=>onQty(item.id,item.qty+1)} style={{padding:"3px 8px",background:C.surfaceDeep,border:"none",color:C.text,cursor:"pointer"}}><Icon name="plus" size={11}/></button>
+                  </div>
+                  <button onClick={()=>onRemove(item.id)} style={{background:C.blushDim,border:`1px solid ${C.blush}30`,borderRadius:6,padding:"3px 7px",cursor:"pointer",display:"flex",color:C.blush}}><Icon name="trash" size={11}/></button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        {cart.length>0&&(
+          <div style={{padding:"14px 18px",borderTop:`1px solid ${C.border}`,background:C.bgWarm}}>
+            {[["Subtotal",fp(total)],["Shipping",total>50?"FREE":"$9.99"]].map(([l,v])=>(
+              <div key={l} style={{display:"flex",justifyContent:"space-between",marginBottom:5}}><span style={{fontSize:12,color:C.textMuted,fontFamily:"sans-serif"}}>{l}</span><span style={{fontSize:12,color:l==="Shipping"&&total>50?C.sage:C.text,fontWeight:600,fontFamily:"sans-serif"}}>{v}</span></div>
+            ))}
+            <div style={{display:"flex",justifyContent:"space-between",marginBottom:14,paddingTop:10,borderTop:`1px solid ${C.border}`}}>
+              <span style={{fontSize:14,color:C.text,fontWeight:700,fontFamily:"Georgia,serif"}}>Total</span>
+              <span style={{fontSize:16,color:C.text,fontWeight:800,fontFamily:"Georgia,serif"}}>{fp(total+(total>50?0:9.99))}</span>
+            </div>
+            <Btn onClick={onCheckout} style={{width:"100%"}} size="lg"><span style={{letterSpacing:"0.06em"}}>Checkout Now</span></Btn>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ── CHATBOT ──
+const Chatbot = ({products,orders,onAdd}) => {
+  const [open,setOpen]=useState(false);
+  const [messages,setMessages]=useState([{role:"assistant",content:"Hello! I'm **Nova**, your Maaree shopping guide.\n\nHow can I help you today?",time:new Date()}]);
+  const [input,setInput]=useState("");
+  const [loading,setLoading]=useState(false);
+  const endRef=useRef(null);
+  useEffect(()=>{endRef.current?.scrollIntoView({behavior:"smooth"});},[messages,loading]);
+  const process=async(userMsg)=>{
+    const m=userMsg.toLowerCase();let text="";let items=[];
+    if(m.includes("order")&&(m.includes("track")||m.includes("where")||m.includes("status"))){const o=orders[0];text=`📦 **Latest Order**\n\nOrder: \`${o.id}\`\nStatus: **${o.status}**\nDate: ${o.date}\nTotal: ${fp(o.total)}\n\n${o.tracking?`Tracking: \`${o.tracking}\``:"Tracking available soon."}\n\n${o.status==="Delivered"?"✅ Delivered!":o.status==="In Transit"?"🚚 On its way!":"⚙️ Being processed."}`;}
+    else if(m.match(/under \$?(\d+)/)){const max=parseInt(m.match(/under \$?(\d+)/)[1]);items=products.filter(p=>p.price<=max).slice(0,3);text=items.length?`Found ${items.length} option${items.length>1?"s":""} under $${max}:`:`Nothing under $${max} — try a wider budget!`;}
+    else if(m.includes("best")||m.includes("recommend")||m.includes("top")){let cat=null;if(m.includes("laptop"))cat="Laptops";if(m.includes("phone"))cat="Phones";items=(cat?products.filter(p=>p.category===cat):[...products]).sort((a,b)=>b.rating-a.rating).slice(0,3);text=`⭐ Top picks${cat?` in ${cat}`:""}:`;}
+    else if(m.includes("deal")||m.includes("sale")){items=[...products].sort((a,b)=>disc(b.originalPrice,b.price)-disc(a.originalPrice,a.price)).slice(0,3);text="🔥 Best deals right now:";}
+    else if(m.includes("return")||m.includes("refund")){text="↩️ **Returns & Refunds**\n\n✅ 30-day hassle-free returns\n✅ Free return shipping\n✅ Refund in 3–5 business days";}
+    else if(m.includes("shipping")){text="🚚 **Shipping**\n\n📦 Standard — 3–5 days (Free on $50+)\n⚡ Express — 1–2 days ($12.99)";}
+    else if(m.match(/^(hi|hello|hey|help)/i)){text="Welcome to Maaree! 🌿\n\nI can help you:\n• 🔍 Find products\n• 📦 Track orders\n• 💡 Recommend items\n• 🔄 Handle returns\n\nWhat can I do for you?";}
+    else{try{const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1000,system:`You are Nova, a warm shopping assistant for Maaree. Be concise. Products: ${products.slice(0,6).map(p=>`${p.name} ($${p.price})`).join(", ")}. Max 80 words.`,messages:[...messages.slice(-6).map(mm=>({role:mm.role,content:mm.content})),{role:"user",content:userMsg}]})});const data=await res.json();text=data.content?.[0]?.text||"I'm here to help!";}catch{text="I'm here to help! Ask me about products, orders, or Maaree policies.";}}
+    return{text,items};
+  };
+  const send=async(txt)=>{const msg=txt||input;if(!msg.trim())return;setInput("");setMessages(m=>[...m,{role:"user",content:msg,time:new Date()}]);setLoading(true);const{text,items}=await process(msg);setLoading(false);setMessages(m=>[...m,{role:"assistant",content:text,items,time:new Date()}]);};
+  const fmt=(txt)=>txt.split("\n").map((line,i)=>{const parts=line.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);return<div key={i} style={{marginBottom:line?3:1}}>{parts.map((p,j)=>{if(p.startsWith("**")&&p.endsWith("**"))return<strong key={j} style={{color:C.text}}>{p.slice(2,-2)}</strong>;if(p.startsWith("`")&&p.endsWith("`"))return<code key={j} style={{background:C.surfaceDeep,padding:"1px 5px",borderRadius:4,fontSize:10,fontFamily:"monospace",color:C.terracotta}}>{p.slice(1,-1)}</code>;return<span key={j}>{p}</span>;})}</div>;});
+  return(
+    <>
+      <button onClick={()=>setOpen(o=>!o)} style={{position:"fixed",bottom:24,right:24,zIndex:800,width:52,height:52,borderRadius:"50%",border:`1.5px solid ${open?C.accent:C.borderStrong}`,cursor:"pointer",background:open?C.accent:C.surface,color:open?"#fff":C.accentSoft,display:"flex",alignItems:"center",justifyContent:"center",boxShadow:`0 8px 28px ${C.shadowLg}`,transition:"all 0.3s"}}><Icon name={open?"x":"bot"} size={20}/></button>
+      {open&&(
+        <div style={{position:"fixed",bottom:90,right:24,zIndex:800,width:390,height:540,background:C.surface,border:`1px solid ${C.border}`,borderRadius:18,display:"flex",flexDirection:"column",boxShadow:`0 30px 80px ${C.shadowLg}`,animation:"chatUp 0.3s ease",overflow:"hidden"}}>
+          <div style={{padding:"13px 16px",background:C.bgWarm,borderBottom:`1px solid ${C.border}`,display:"flex",alignItems:"center",gap:10}}>
+            <div style={{width:34,height:34,borderRadius:"50%",background:C.accent,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Icon name="sparkle" size={15} color="#fff"/></div>
+            <div><div style={{fontSize:13,fontWeight:600,color:C.text,fontFamily:"Georgia,serif"}}>Nova · Maaree Assistant</div><div style={{display:"flex",alignItems:"center",gap:4}}><div style={{width:6,height:6,background:C.sage,borderRadius:"50%",animation:"blink 1.8s infinite"}}/><span style={{fontSize:11,color:C.sage,fontWeight:500,fontFamily:"sans-serif"}}>Online</span></div></div>
+          </div>
+          <div style={{flex:1,overflow:"auto",padding:"12px",display:"flex",flexDirection:"column",gap:9}}>
+            {messages.map((msg,idx)=>(
+              <div key={idx} style={{display:"flex",gap:7,flexDirection:msg.role==="user"?"row-reverse":"row",alignItems:"flex-end"}}>
+                {msg.role==="assistant"&&<div style={{width:24,height:24,borderRadius:"50%",background:C.accent,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Icon name="sparkle" size={11} color="#fff"/></div>}
+                <div style={{maxWidth:"80%",display:"flex",flexDirection:"column",gap:5}}>
+                  <div style={{padding:"9px 12px",borderRadius:msg.role==="user"?"14px 14px 3px 14px":"14px 14px 14px 3px",background:msg.role==="user"?C.accent:C.bgWarm,color:msg.role==="user"?"#fff":C.textMid,fontSize:12,lineHeight:1.65,fontFamily:"sans-serif",border:msg.role==="assistant"?`1px solid ${C.border}`:"none",boxShadow:`0 1px 6px ${C.shadow}`}}>{fmt(msg.content)}</div>
+                  {msg.items?.length>0&&<div style={{display:"flex",flexDirection:"column",gap:5}}>{msg.items.map(p=>(
+                    <div key={p.id} style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:10,padding:"8px 10px",display:"flex",gap:8,alignItems:"center"}}>
+                      <img src={p.image} alt={p.name} style={{width:40,height:40,objectFit:"cover",borderRadius:6,flexShrink:0}} onError={e=>{e.target.style.display="none";}}/>
+                      <div style={{flex:1,minWidth:0}}><div style={{fontSize:11,fontWeight:600,color:C.text,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",fontFamily:"Georgia,serif"}}>{p.name}</div><div style={{display:"flex",alignItems:"center",gap:5,marginTop:2}}><span style={{fontSize:12,fontWeight:700,color:C.text,fontFamily:"Georgia,serif"}}>{fp(p.price)}</span><Badge color={C.terracotta}>{p.badge}</Badge></div></div>
+                      <button onClick={()=>onAdd(p)} style={{background:C.accent,border:"none",borderRadius:7,padding:"5px 9px",cursor:"pointer",color:"#fff",fontSize:10,fontWeight:600,fontFamily:"sans-serif",flexShrink:0}}>Add</button>
+                    </div>
+                  ))}</div>}
+                  <div style={{fontSize:10,color:C.textFaint,textAlign:msg.role==="user"?"right":"left",fontFamily:"sans-serif"}}>{msg.time.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</div>
+                </div>
+              </div>
+            ))}
+            {loading&&<div style={{display:"flex",gap:7,alignItems:"flex-end"}}><div style={{width:24,height:24,borderRadius:"50%",background:C.accent,display:"flex",alignItems:"center",justifyContent:"center"}}><Icon name="sparkle" size={11} color="#fff"/></div><div style={{background:C.bgWarm,border:`1px solid ${C.border}`,borderRadius:"14px 14px 14px 3px",padding:"9px 13px",display:"flex",gap:3,alignItems:"center"}}>{[0,1,2].map(i=><div key={i} style={{width:5,height:5,background:C.textFaint,borderRadius:"50%",animation:`bounce 1.2s ${i*0.15}s infinite`}}/>)}</div></div>}
+            <div ref={endRef}/>
+          </div>
+          <div style={{padding:"6px 10px",display:"flex",gap:4,overflowX:"auto",borderTop:`1px solid ${C.border}`,scrollbarWidth:"none",background:C.bgWarm}}>
+            {["Headphones under $300","Track my order","Best laptops","Return policy","Today's deals"].map(s=>(
+              <button key={s} onClick={()=>send(s)} style={{whiteSpace:"nowrap",padding:"4px 10px",borderRadius:99,background:C.surface,border:`1px solid ${C.border}`,color:C.textMuted,fontSize:11,fontWeight:500,cursor:"pointer",fontFamily:"sans-serif",flexShrink:0,transition:"all 0.15s"}} onMouseEnter={e=>{e.currentTarget.style.borderColor=C.accentSoft;e.currentTarget.style.color=C.text;}} onMouseLeave={e=>{e.currentTarget.style.borderColor=C.border;e.currentTarget.style.color=C.textMuted;}}>{s}</button>
+            ))}
+          </div>
+          <div style={{padding:"10px 12px",borderTop:`1px solid ${C.border}`,display:"flex",gap:7,background:C.surface}}>
+            <input value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&!e.shiftKey&&send()} placeholder="Ask anything…" style={{flex:1,background:C.bgWarm,border:`1px solid ${C.border}`,borderRadius:8,padding:"8px 12px",color:C.text,fontSize:12,outline:"none",fontFamily:"sans-serif"}} onFocus={e=>e.target.style.borderColor=C.accentSoft} onBlur={e=>e.target.style.borderColor=C.border}/>
+            <button onClick={()=>send()} disabled={!input.trim()||loading} style={{background:input.trim()&&!loading?C.accent:C.surfaceDeep,border:`1px solid ${input.trim()&&!loading?C.accent:C.border}`,borderRadius:8,width:36,height:36,cursor:input.trim()&&!loading?"pointer":"not-allowed",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,transition:"all 0.2s"}}><Icon name="send" size={13} color={input.trim()&&!loading?"#fff":C.textFaint}/></button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
+
+// ── PROFILE PAGE ──
+// ── PROFILE PANEL (slide-in drawer) ──
+const ProfilePanel = ({user,onUpdate,onLogout,onClose,cart,wishlist}) => {
+  const firstName=user.name?.split(" ")[0]||"";
+  const lastName=user.name?.split(" ").slice(1).join(" ")||"";
+  const [form,setForm]=useState({firstName,lastName,email:user.email||"",phone:user.phone||"",location:user.location||"",bio:user.bio||""});
+  const [errors,setErrors]=useState({});
+  const [saved,setSaved]=useState(false);
+  const initials=(firstName[0]||"")+(lastName[0]||"");
+  const save=()=>{
+    const e={};
+    if(!form.firstName.trim())e.firstName="Required";
+    if(!form.email.trim()||!/\S+@\S+\.\S+/.test(form.email))e.email="Valid email required";
+    if(Object.keys(e).length){setErrors(e);return;}
+    onUpdate({...user,name:`${form.firstName} ${form.lastName}`.trim(),email:form.email,phone:form.phone,location:form.location,bio:form.bio});
+    setSaved(true);setTimeout(()=>setSaved(false),2200);
+  };
+  const PF=({label,type="text",placeholder,value,onChange,error,textarea})=>(
+    <div style={{marginBottom:14}}>
+      <label style={{display:"block",fontSize:10,fontWeight:600,color:C.textMid,letterSpacing:"0.1em",textTransform:"uppercase",marginBottom:6,fontFamily:"sans-serif"}}>{label}</label>
+      {textarea
+        ?<textarea value={value} onChange={onChange} placeholder={placeholder} rows={3}
+            style={{width:"100%",padding:"10px 12px",background:C.surface,border:`1px solid ${error?C.blush:C.border}`,borderRadius:8,color:C.text,fontSize:13,outline:"none",fontFamily:"sans-serif",resize:"vertical",boxSizing:"border-box"}}
+            onFocus={e=>e.target.style.borderColor=C.accentSoft} onBlur={e=>e.target.style.borderColor=error?C.blush:C.border}/>
+        :<input type={type} value={value} onChange={onChange} placeholder={placeholder}
+            style={{width:"100%",padding:"10px 12px",background:C.surface,border:`1px solid ${error?C.blush:C.border}`,borderRadius:8,color:C.text,fontSize:13,outline:"none",fontFamily:"sans-serif",boxSizing:"border-box"}}
+            onFocus={e=>e.target.style.borderColor=C.accentSoft} onBlur={e=>e.target.style.borderColor=error?C.blush:C.border}/>
+      }
+      {error&&<p style={{fontSize:11,color:C.blush,marginTop:4,fontFamily:"sans-serif"}}>{error}</p>}
+    </div>
+  );
+  return(
+    <div style={{position:"fixed",inset:0,zIndex:1100,display:"flex",justifyContent:"flex-end"}} onClick={onClose}>
+      {/* backdrop */}
+      <div style={{position:"absolute",inset:0,background:"rgba(26,23,20,0.35)",backdropFilter:"blur(4px)"}}/>
+      {/* panel */}
+      <div onClick={e=>e.stopPropagation()} style={{position:"relative",width:420,maxWidth:"100vw",height:"100vh",background:C.bg,display:"flex",flexDirection:"column",boxShadow:"-24px 0 80px rgba(0,0,0,0.18)",animation:"slideInRight 0.28s cubic-bezier(0.32,0.72,0,1)"}}>
+        {/* header bar */}
+        <div style={{padding:"18px 20px",display:"flex",alignItems:"center",justifyContent:"space-between",borderBottom:`1px solid ${C.border}`,flexShrink:0,background:C.surface}}>
+          <span style={{fontSize:15,fontWeight:500,color:C.text,fontFamily:"Georgia,serif"}}>My Profile</span>
+          <button onClick={onClose} style={{background:"none",border:"none",cursor:"pointer",color:C.textMuted,display:"flex",padding:4,borderRadius:6}}><Icon name="x" size={18}/></button>
+        </div>
+        {/* scrollable body */}
+        <div style={{flex:1,overflowY:"auto",padding:"28px 24px"}}>
+          {/* avatar + name */}
+          <div style={{textAlign:"center",marginBottom:24}}>
+            <div style={{width:80,height:80,borderRadius:"50%",background:C.surfaceDeep,border:`1.5px solid ${C.border}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:28,fontWeight:700,color:C.text,fontFamily:"Georgia,serif",margin:"0 auto 12px",letterSpacing:"0.02em"}}>
+              {initials.toUpperCase()||"?"}
+            </div>
+            <div style={{fontSize:16,fontWeight:500,color:C.text,fontFamily:"Georgia,serif",marginBottom:3}}>{form.firstName} {form.lastName}</div>
+            <div style={{fontSize:12,color:C.textMuted,fontFamily:"sans-serif"}}>{form.email}</div>
+            {/* stats row */}
+            <div style={{display:"flex",justifyContent:"center",gap:0,marginTop:16,border:`1px solid ${C.border}`,borderRadius:10,overflow:"hidden",background:C.surface}}>
+              {[{v:4,l:"ORDERS"},{v:wishlist.length,l:"WISHLIST"},{v:cart.reduce((s,i)=>s+i.qty,0),l:"IN BAG"}].map((s,i,arr)=>(
+                <div key={s.l} style={{flex:1,textAlign:"center",padding:"12px 6px",borderRight:i<arr.length-1?`1px solid ${C.border}`:"none"}}>
+                  <div style={{fontSize:18,fontWeight:700,color:C.text,fontFamily:"Georgia,serif",marginBottom:2}}>{s.v}</div>
+                  <div style={{fontSize:9,color:C.textFaint,letterSpacing:"0.12em",fontFamily:"sans-serif"}}>{s.l}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+          {/* divider */}
+          <div style={{borderTop:`1px solid ${C.border}`,marginBottom:20}}/>
+          {/* form */}
+          <div style={{fontSize:10,fontWeight:600,color:C.textMid,letterSpacing:"0.12em",textTransform:"uppercase",marginBottom:14,fontFamily:"sans-serif"}}>Personal Information</div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:2}}>
+            <PF label="First Name" placeholder="Alex" value={form.firstName} error={errors.firstName} onChange={e=>{setForm(f=>({...f,firstName:e.target.value}));setErrors(er=>({...er,firstName:""}));}}/>
+            <PF label="Last Name" placeholder="Johnson" value={form.lastName} onChange={e=>setForm(f=>({...f,lastName:e.target.value}))}/>
+          </div>
+          <PF label="Email" type="email" placeholder="you@example.com" value={form.email} error={errors.email} onChange={e=>{setForm(f=>({...f,email:e.target.value}));setErrors(er=>({...er,email:""}));}}/>
+          <PF label="Phone" type="tel" placeholder="+1 (555) 000-0000" value={form.phone} onChange={e=>setForm(f=>({...f,phone:e.target.value}))}/>
+          <PF label="Location" placeholder="City, Country" value={form.location} onChange={e=>setForm(f=>({...f,location:e.target.value}))}/>
+          <PF label="Style Bio" placeholder="Tell us about your style…" value={form.bio} onChange={e=>setForm(f=>({...f,bio:e.target.value}))} textarea/>
+        </div>
+        {/* sticky save button */}
+        <div style={{padding:"16px 24px",borderTop:`1px solid ${C.border}`,background:C.surface,flexShrink:0}}>
+          {saved&&<div style={{textAlign:"center",fontSize:12,color:C.sage,marginBottom:8,fontFamily:"sans-serif",display:"flex",alignItems:"center",justifyContent:"center",gap:5}}><Icon name="check" size={12} color={C.sage}/>Changes saved!</div>}
+          <button onClick={save} style={{width:"100%",padding:"14px",background:C.accent,color:"#fff",border:"none",borderRadius:8,fontSize:11,fontWeight:700,cursor:"pointer",letterSpacing:"0.14em",textTransform:"uppercase",fontFamily:"sans-serif",transition:"opacity 0.2s"}} onMouseEnter={e=>e.currentTarget.style.opacity="0.88"} onMouseLeave={e=>e.currentTarget.style.opacity="1"}>Save Changes</button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ── USER MENU (click-outside aware) ──
+const UserMenu = ({user,onProfile,onOrders,onWishlist,onLogout}) => {
+  const [open,setOpen]=useState(false);
+  const ref=useRef(null);
+  useEffect(()=>{
+    const handler=(e)=>{ if(ref.current&&!ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown",handler);
+    return()=>document.removeEventListener("mousedown",handler);
+  },[]);
+  const initials=user?.name?.split(" ").map(n=>n[0]).join("").slice(0,2)||"?";
+  return(
+    <div ref={ref} style={{position:"relative"}}>
+      <button onClick={()=>setOpen(o=>!o)} style={{display:"flex",alignItems:"center",gap:7,padding:"6px 13px",background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,cursor:"pointer",color:C.text,fontSize:11,fontWeight:500,letterSpacing:"0.06em",textTransform:"uppercase",boxShadow:`0 1px 4px ${C.shadow}`,fontFamily:"sans-serif"}}>
+        <div style={{width:26,height:26,background:`linear-gradient(135deg,${C.terracottaDim},${C.sageDim})`,borderRadius:"50%",border:`1px solid ${C.border}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700,color:C.terracotta,fontFamily:"Georgia,serif"}}>{initials}</div>
+        {user?.name?.split(" ")[0]}<Icon name="chevronDown" size={11} color={C.textFaint}/>
+      </button>
+      {open&&(
+        <div style={{position:"absolute",top:"calc(100% + 6px)",right:0,background:C.surface,border:`1px solid ${C.border}`,borderRadius:12,padding:6,minWidth:200,zIndex:600,boxShadow:`0 16px 48px ${C.shadowLg}`}}>
+          <div style={{padding:"10px 12px",borderBottom:`1px solid ${C.border}`,marginBottom:4}}>
+            <div style={{fontSize:13,fontWeight:600,color:C.text,fontFamily:"Georgia,serif"}}>{user?.name}</div>
+            <div style={{fontSize:11,color:C.textMuted,fontFamily:"sans-serif",marginTop:1}}>{user?.email}</div>
+          </div>
+          {[{l:"My Profile",icon:"user",a:()=>{onProfile();setOpen(false);}},{l:"My Orders",icon:"package",a:()=>{onOrders();setOpen(false);}},{l:"Wishlist",icon:"heart",a:()=>{onWishlist();setOpen(false);}}].map(item=>(
+            <button key={item.l} onClick={item.a} style={{width:"100%",display:"flex",alignItems:"center",gap:9,padding:"7px 11px",background:"none",border:"none",borderRadius:7,cursor:"pointer",color:C.text,fontSize:12,fontWeight:400,fontFamily:"sans-serif",textAlign:"left",transition:"background 0.15s"}} onMouseEnter={e=>e.currentTarget.style.background=C.surfaceDeep} onMouseLeave={e=>e.currentTarget.style.background="none"}><Icon name={item.icon} size={12} color={C.textMuted}/>{item.l}</button>
+          ))}
+          <div style={{borderTop:`1px solid ${C.border}`,marginTop:4,paddingTop:4}}>
+            <button onClick={()=>{onLogout();setOpen(false);}} style={{width:"100%",display:"flex",alignItems:"center",gap:9,padding:"7px 11px",background:"none",border:"none",borderRadius:7,cursor:"pointer",color:C.blush,fontSize:12,fontWeight:500,fontFamily:"sans-serif",textAlign:"left"}} onMouseEnter={e=>e.currentTarget.style.background=C.blushDim} onMouseLeave={e=>e.currentTarget.style.background="none"}><Icon name="logout" size={12} color={C.blush}/>Log Out</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ── MAIN APP ──
+function App() {
+  const [authPage,setAuthPage]=useState("login");
+  const [user,setUser]=useState(null);
+  // Persist registered users in localStorage so accounts survive logout
+  const [registeredUsers,setRegisteredUsers]=useState(()=>{
+    try{const s=localStorage.getItem("maaree_users");if(s){const p=JSON.parse(s);if(p.length>0)return p;}return[...DEMO_USERS];}catch{return[...DEMO_USERS];}
+  });
+  const [page,setPage]=useState("home");
+  const [cart,setCart]=useState([]);
+  const [wishlist,setWishlist]=useState([]);
+  const [cartOpen,setCartOpen]=useState(false);
+  const [search,setSearch]=useState("");
+  const [category,setCategory]=useState("All");
+  const [sort,setSort]=useState("featured");
+  const [toast,setToast]=useState(null);
+  const [selectedProduct,setSelectedProduct]=useState(null);
+  const [profileOpen,setProfileOpen]=useState(false);
+  const [orderPlaced,setOrderPlaced]=useState(null);
+
+  // Save users to localStorage whenever they change
+  useEffect(()=>{try{localStorage.setItem("maaree_users",JSON.stringify(registeredUsers));}catch{};},[registeredUsers]);
+
+  const notify=(msg,type="success")=>{setToast({msg,type});setTimeout(()=>setToast(null),3000);};
+  const handleLogin=(u)=>{setUser(u);setAuthPage(null);setPage("home");};
+  const handleRegister=(newUser)=>{setRegisteredUsers(prev=>{const updated=[...prev,newUser];try{localStorage.setItem("maaree_users",JSON.stringify(updated));}catch{}return updated;});setUser(newUser);setAuthPage(null);setPage("home");};
+  const handleLogout=()=>{setUser(null);setAuthPage("login");setUserMenuOpen(false);setCart([]);setWishlist([]);notify("You've been signed out. See you soon!");};
+  const handleUpdateUser=(updated)=>{setUser(updated);setRegisteredUsers(prev=>prev.map(u=>u.email===updated.email?updated:u));};
+  const addToCart=(p)=>{setCart(c=>{const e=c.find(i=>i.id===p.id);return e?c.map(i=>i.id===p.id?{...i,qty:i.qty+1}:i):[...c,{...p,qty:1}];});notify(`${p.name.split(" ").slice(0,3).join(" ")} added to cart`);};
+  const updateQty=(id,qty)=>{if(qty<1)removeCart(id);else setCart(c=>c.map(i=>i.id===id?{...i,qty}:i));};
+  const removeCart=(id)=>{setCart(c=>c.filter(i=>i.id!==id));notify("Item removed");};
+  const toggleWish=(id)=>{setWishlist(w=>{const has=w.includes(id);notify(has?"Removed from wishlist":"Saved to wishlist ♡");return has?w.filter(i=>i!==id):[...w,id];});};
+  const checkout=()=>{setCartOpen(false);const id=`ORD-2026-${Math.floor(1000+Math.random()*9000)}`;setOrderPlaced(id);setCart([]);setPage("success");notify("Order confirmed!");};
+  const cartCount=cart.reduce((s,i)=>s+i.qty,0);
+  const filtered=PRODUCTS.filter(p=>{const ms=!search||p.name.toLowerCase().includes(search.toLowerCase())||p.category.toLowerCase().includes(search.toLowerCase())||p.tags.some(t=>t.includes(search.toLowerCase()));const mc=category==="All"||p.category===category;return ms&&mc;}).sort((a,b)=>{if(sort==="price-asc")return a.price-b.price;if(sort==="price-desc")return b.price-a.price;if(sort==="rating")return b.rating-a.rating;if(sort==="discount")return disc(b.originalPrice,b.price)-disc(a.originalPrice,a.price);return b.reviews-a.reviews;});
+
+  // AUTH SCREENS
+  if(authPage==="login") return <><Toast msg={toast?.msg} type={toast?.type}/><LoginPage onLogin={handleLogin} onGoRegister={()=>setAuthPage("register")} notify={notify} users={registeredUsers}/></>;
+  if(authPage==="register") return <><Toast msg={toast?.msg} type={toast?.type}/><RegisterPage onRegister={handleRegister} onGoLogin={()=>setAuthPage("login")} notify={notify} users={registeredUsers}/></>;
+
+  // MAIN APP
+  return(
+    <div style={{background:C.bg,minHeight:"100vh",color:C.text}}>
+      <Toast msg={toast?.msg} type={toast?.type}/>
+
+      {/* NAVBAR */}
+      <nav style={{position:"sticky",top:0,zIndex:500,background:C.bgWarm,backdropFilter:"blur(20px)",borderBottom:`1px solid ${C.border}`,boxShadow:`0 1px 10px ${C.shadow}`}}>
+        <div style={{maxWidth:1360,margin:"0 auto",padding:"0 28px",height:62,display:"flex",alignItems:"center",gap:18}}>
+          <button onClick={()=>setPage("home")} style={{background:"none",border:"none",cursor:"pointer",flexShrink:0}}><span style={{fontSize:20,fontWeight:400,color:C.text,letterSpacing:"0.28em",textTransform:"uppercase",fontFamily:"Georgia,serif"}}>MAAREE</span></button>
+          <div style={{display:"flex",gap:0,marginLeft:20}}>
+            {[{l:"Home",p:"home"},{l:"Shop",p:"shop"},{l:"Orders",p:"orders"},{l:"Wishlist",p:"wishlist"}].map(({l,p})=>(
+              <button key={p} onClick={()=>setPage(p)} style={{padding:"8px 13px",background:"none",border:"none",color:page===p?C.text:C.textMuted,fontSize:11,fontWeight:page===p?600:400,cursor:"pointer",letterSpacing:"0.08em",textTransform:"uppercase",borderBottom:page===p?`2px solid ${C.text}`:"2px solid transparent",transition:"all 0.2s",position:"relative",fontFamily:"sans-serif"}}>
+                {l}{p==="wishlist"&&wishlist.length>0&&<span style={{position:"absolute",top:3,right:2,width:13,height:13,background:C.blush,borderRadius:"50%",fontSize:8,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",color:"#fff"}}>{wishlist.length}</span>}
+              </button>
+            ))}
+          </div>
+          <div style={{flex:1,maxWidth:420,marginLeft:8}}>
+            <Field icon="search" placeholder="Search products…" value={search} onChange={e=>{setSearch(e.target.value);if(page!=="shop")setPage("shop");}}/>
+          </div>
+          <div style={{display:"flex",alignItems:"center",gap:9,marginLeft:"auto"}}>
+            <button onClick={()=>setCartOpen(true)} style={{position:"relative",display:"flex",alignItems:"center",gap:6,padding:"7px 15px",background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,cursor:"pointer",color:C.text,fontSize:11,fontWeight:500,letterSpacing:"0.06em",textTransform:"uppercase",boxShadow:`0 1px 4px ${C.shadow}`,transition:"all 0.2s",fontFamily:"sans-serif"}}>
+              <Icon name="cart" size={14} color={C.accentSoft}/>Cart{cartCount>0&&<span style={{background:C.text,color:C.surface,borderRadius:"50%",width:16,height:16,fontSize:9,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center"}}>{cartCount}</span>}
+            </button>
+            <UserMenu user={user} onProfile={()=>{setProfileOpen(true);}} onOrders={()=>setPage("orders")} onWishlist={()=>setPage("wishlist")} onLogout={handleLogout}/>
+          </div>
+        </div>
+      </nav>
+
+      <main>
+        {/* HOME */}
+        {page==="home"&&(
+          <div>
+            <div style={{background:"linear-gradient(160deg,rgba(250,248,245,1) 0%,rgba(243,240,235,1) 100%)",borderBottom:`1px solid ${C.border}`,padding:"96px 28px 88px",position:"relative",overflow:"hidden"}}>
+              <div style={{position:"absolute",top:-100,right:-100,width:500,height:500,borderRadius:"50%",background:"rgba(196,113,74,0.035)",pointerEvents:"none"}}/>
+              <div style={{position:"absolute",bottom:-80,left:-80,width:380,height:380,borderRadius:"50%",background:"rgba(107,143,113,0.04)",pointerEvents:"none"}}/>
+              <div style={{maxWidth:640,margin:"0 auto",textAlign:"center",position:"relative"}}>
+                <p style={{fontSize:10,color:C.terracotta,letterSpacing:"0.22em",textTransform:"uppercase",fontWeight:600,marginBottom:22,fontFamily:"sans-serif"}}>— Welcome back, {user?.name?.split(" ")[0]} —</p>
+                <h1 style={{fontSize:58,fontWeight:400,lineHeight:1.08,marginBottom:24,fontFamily:"Georgia,serif",color:C.text}}>Shop with<br/><em style={{fontStyle:"italic",color:C.accentSoft}}>intention.</em></h1>
+                <p style={{fontSize:15,color:C.textMuted,marginBottom:42,lineHeight:1.85,maxWidth:460,margin:"0 auto 42px",fontFamily:"sans-serif"}}>Thoughtfully curated products with AI-powered recommendations tailored just for you.</p>
+                <div style={{display:"flex",gap:12,justifyContent:"center",flexWrap:"wrap"}}>
+                  <Btn onClick={()=>setPage("shop")} size="lg"><span style={{letterSpacing:"0.1em",fontSize:12,textTransform:"uppercase",fontFamily:"sans-serif"}}>Shop Now</span></Btn>
+                  <Btn variant="secondary" size="lg" onClick={()=>setPage("shop")}><span style={{letterSpacing:"0.1em",fontSize:12,textTransform:"uppercase",fontFamily:"sans-serif"}}>View Deals</span></Btn>
+                </div>
+              </div>
+            </div>
+            <div style={{borderBottom:`1px solid ${C.border}`,background:C.surface}}>
+              <div style={{maxWidth:1360,margin:"0 auto",padding:"20px 28px",display:"flex",justifyContent:"center",gap:56,flexWrap:"wrap"}}>
+                {[{v:"2M+",l:"Products"},{v:"50M+",l:"Customers"},{v:"100K+",l:"Daily Orders"},{v:"180+",l:"Countries"},{v:"98%",l:"Satisfaction"}].map(s=>(
+                  <div key={s.l} style={{textAlign:"center"}}>
+                    <div style={{fontSize:20,fontWeight:700,color:C.text,marginBottom:2,fontFamily:"Georgia,serif"}}>{s.v}</div>
+                    <div style={{fontSize:10,color:C.textMuted,textTransform:"uppercase",letterSpacing:"0.12em",fontFamily:"sans-serif"}}>{s.l}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div style={{maxWidth:1360,margin:"0 auto",padding:"30px 28px 0"}}>
+              <div style={{background:"linear-gradient(135deg,rgba(196,113,74,0.07),rgba(196,113,74,0.03))",border:`1px solid ${C.terracotta}28`,borderRadius:14,padding:"17px 26px",display:"flex",alignItems:"center",gap:18}}>
+                <Icon name="gift" size={28} color={C.terracotta}/>
+                <div style={{flex:1}}><div style={{fontSize:15,fontWeight:600,color:C.terracotta,marginBottom:2,fontFamily:"Georgia,serif"}}>Weekend Sale — Up to 40% Off</div><div style={{fontSize:12,color:C.textMuted,fontFamily:"sans-serif"}}>Top electronics, laptops, and home essentials. Limited time only.</div></div>
+                <Btn variant="warm" onClick={()=>setPage("shop")} size="sm"><span style={{fontSize:11,letterSpacing:"0.08em",textTransform:"uppercase",fontFamily:"sans-serif"}}>Shop Sale</span></Btn>
+              </div>
+            </div>
+            <div style={{maxWidth:1360,margin:"0 auto",padding:"42px 28px"}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-end",marginBottom:26}}>
+                <div><p style={{fontSize:9,color:C.terracotta,letterSpacing:"0.18em",textTransform:"uppercase",fontWeight:600,marginBottom:7,fontFamily:"sans-serif"}}>Handpicked for you</p><h2 style={{fontSize:26,fontWeight:400,color:C.text,fontFamily:"Georgia,serif"}}>Best Sellers</h2></div>
+                <Btn variant="secondary" size="sm" onClick={()=>setPage("shop")}><span style={{display:"flex",alignItems:"center",gap:3,fontSize:11,letterSpacing:"0.06em",fontFamily:"sans-serif"}}>View All <Icon name="chevronRight" size={12}/></span></Btn>
+              </div>
+              <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(225px,1fr))",gap:16}}>
+                {PRODUCTS.slice(0,8).map(p=><ProductCard key={p.id} product={p} onAdd={addToCart} onWish={toggleWish} wishlist={wishlist} onView={setSelectedProduct}/>)}
+              </div>
+            </div>
+            <div style={{borderTop:`1px solid ${C.border}`,background:C.surfaceDeep,padding:"52px 28px"}}>
+              <div style={{maxWidth:1360,margin:"0 auto"}}>
+                <p style={{textAlign:"center",fontSize:9,color:C.terracotta,letterSpacing:"0.18em",textTransform:"uppercase",fontWeight:600,marginBottom:8,fontFamily:"sans-serif"}}>Our promise</p>
+                <h2 style={{textAlign:"center",fontSize:24,fontWeight:400,marginBottom:38,fontFamily:"Georgia,serif",color:C.text}}>Why Maaree</h2>
+                <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(205px,1fr))",gap:16}}>
+                  {[{icon:"truck",title:"Free Shipping",desc:"On all orders over $50.",color:C.sage},{icon:"shield",title:"Buyer Protection",desc:"Full money-back guarantee.",color:C.terracotta},{icon:"sparkle",title:"AI Shopping",desc:"Nova AI personalises your experience.",color:C.gold},{icon:"package",title:"Easy Returns",desc:"30-day hassle-free returns.",color:C.blush}].map(f=>(
+                    <div key={f.title} style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:12,padding:"22px 20px",boxShadow:`0 2px 8px ${C.shadow}`}}>
+                      <div style={{width:40,height:40,background:`${f.color}10`,border:`1px solid ${f.color}1A`,borderRadius:9,display:"flex",alignItems:"center",justifyContent:"center",marginBottom:14}}><Icon name={f.icon} size={18} color={f.color}/></div>
+                      <div style={{fontSize:13,fontWeight:600,marginBottom:6,color:C.text,fontFamily:"Georgia,serif"}}>{f.title}</div>
+                      <div style={{fontSize:12,color:C.textMuted,lineHeight:1.65,fontFamily:"sans-serif"}}>{f.desc}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* SHOP */}
+        {page==="shop"&&(
+          <div style={{maxWidth:1360,margin:"0 auto",padding:"30px 28px"}}>
+            <div style={{display:"flex",gap:22}}>
+              <div style={{width:210,flexShrink:0}}>
+                <div style={{position:"sticky",top:76}}>
+                  <Card style={{padding:18}} hover={false}>
+                    <div style={{fontSize:9,color:C.terracotta,letterSpacing:"0.18em",textTransform:"uppercase",fontWeight:600,marginBottom:14,display:"flex",alignItems:"center",gap:5,fontFamily:"sans-serif"}}><Icon name="filter" size={11} color={C.terracotta}/>Filters</div>
+                    <div style={{marginBottom:16}}>
+                      <div style={{fontSize:9,color:C.textFaint,marginBottom:8,textTransform:"uppercase",letterSpacing:"0.12em",fontFamily:"sans-serif"}}>Category</div>
+                      <div style={{display:"flex",flexDirection:"column",gap:2}}>
+                        {CATEGORIES.map(cat=>(
+                          <button key={cat} onClick={()=>setCategory(cat)} style={{textAlign:"left",padding:"5px 9px",borderRadius:6,background:category===cat?C.surfaceDeep:"none",border:`1px solid ${category===cat?C.borderStrong:"transparent"}`,color:category===cat?C.text:C.textMuted,fontSize:12,cursor:"pointer",fontFamily:"sans-serif",transition:"all 0.15s",display:"flex",justifyContent:"space-between"}}>
+                            {cat}<span style={{fontSize:10,color:C.textFaint}}>{cat==="All"?PRODUCTS.length:PRODUCTS.filter(p=>p.category===cat).length}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <div style={{fontSize:9,color:C.textFaint,marginBottom:8,textTransform:"uppercase",letterSpacing:"0.12em",fontFamily:"sans-serif"}}>Sort By</div>
+                      <select value={sort} onChange={e=>setSort(e.target.value)} style={{width:"100%",background:C.surface,border:`1px solid ${C.border}`,borderRadius:7,padding:"7px 9px",color:C.text,fontSize:12,cursor:"pointer",outline:"none"}}>
+                        <option value="featured">Featured</option>
+                        <option value="rating">Top Rated</option>
+                        <option value="price-asc">Price: Low → High</option>
+                        <option value="price-desc">Price: High → Low</option>
+                        <option value="discount">Biggest Discount</option>
+                      </select>
+                    </div>
+                  </Card>
+                </div>
+              </div>
+              <div style={{flex:1}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:18}}>
+                  <div><h2 style={{fontSize:19,fontWeight:400,fontFamily:"Georgia,serif",color:C.text}}>{category==="All"?"All Products":category}</h2><span style={{fontSize:12,color:C.textMuted,fontFamily:"sans-serif"}}>{filtered.length} product{filtered.length!==1?"s":""}{search?` for "${search}"`:" available"}</span></div>
+                </div>
+                {filtered.length===0?(
+                  <div style={{textAlign:"center",padding:80,color:C.textMuted}}>
+                    <div style={{fontSize:48,marginBottom:14}}>🔍</div>
+                    <div style={{fontSize:18,fontWeight:400,marginBottom:7,fontFamily:"Georgia,serif",color:C.text}}>Nothing found</div>
+                    <div style={{fontSize:13,fontFamily:"sans-serif",marginBottom:20}}>Try adjusting your search or filters</div>
+                    <Btn variant="secondary" onClick={()=>{setSearch("");setCategory("All");}}>Clear Filters</Btn>
+                  </div>
+                ):(
+                  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(215px,1fr))",gap:16}}>
+                    {filtered.map(p=><ProductCard key={p.id} product={p} onAdd={addToCart} onWish={toggleWish} wishlist={wishlist} onView={setSelectedProduct}/>)}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ORDERS */}
+        {page==="orders"&&(
+          <div style={{maxWidth:840,margin:"0 auto",padding:"44px 28px"}}>
+            <p style={{fontSize:9,color:C.terracotta,letterSpacing:"0.18em",textTransform:"uppercase",fontWeight:600,marginBottom:8,fontFamily:"sans-serif"}}>Account</p>
+            <h2 style={{fontSize:24,fontWeight:400,marginBottom:6,fontFamily:"Georgia,serif",color:C.text}}>My Orders</h2>
+            <p style={{fontSize:13,color:C.textMuted,marginBottom:28,fontFamily:"sans-serif"}}>Track and manage your purchases</p>
+            <div style={{display:"flex",flexDirection:"column",gap:14}}>
+              {ORDERS.map(o=>(
+                <Card key={o.id} style={{padding:22}} hover={false}>
+                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:14}}>
+                    <div><div style={{fontSize:14,fontWeight:600,marginBottom:3,fontFamily:"Georgia,serif",color:C.text}}>{o.id}</div><div style={{fontSize:12,color:C.textMuted,fontFamily:"sans-serif"}}>{o.date}</div></div>
+                    <div style={{display:"flex",flexDirection:"column",alignItems:"flex-end",gap:6}}><Badge color={o.status==="Delivered"?C.sage:o.status==="In Transit"?C.terracotta:C.gold}>{o.status}</Badge><span style={{fontSize:14,fontWeight:700,fontFamily:"Georgia,serif",color:C.text}}>{fp(o.total)}</span></div>
+                  </div>
+                  <div style={{display:"flex",flexWrap:"wrap",gap:5,marginBottom:14}}>{o.items.map(item=><div key={item} style={{padding:"3px 8px",background:C.surfaceDeep,border:`1px solid ${C.border}`,borderRadius:5,fontSize:11,color:C.textMuted,fontFamily:"sans-serif"}}>{item}</div>)}</div>
+                  {o.tracking&&<div style={{padding:"8px 12px",background:C.surfaceDeep,borderRadius:8,display:"flex",alignItems:"center",gap:8,marginBottom:14,border:`1px solid ${C.border}`}}><Icon name="truck" size={13} color={C.terracotta}/><span style={{fontSize:11,color:C.textMuted,fontFamily:"sans-serif"}}>Tracking: </span><code style={{fontSize:11,color:C.accentSoft,fontFamily:"monospace"}}>{o.tracking}</code></div>}
+                  <div style={{display:"flex",alignItems:"center"}}>
+                    {["Ordered","Processing","Shipped","Delivered"].map((step,i,arr)=>{
+                      const activeIdx=["Processing","In Transit","In Transit","Delivered"].indexOf(o.status);
+                      const active=i<=activeIdx;
+                      return(
+                        <div key={step} style={{display:"flex",alignItems:"center",flex:i<arr.length-1?1:"initial"}}>
+                          <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:4}}>
+                            <div style={{width:22,height:22,borderRadius:"50%",background:active?C.sage:C.surfaceDeep,display:"flex",alignItems:"center",justifyContent:"center",border:`1.5px solid ${active?C.sage:C.border}`,transition:"all 0.3s"}}>{active?<Icon name="check" size={11} color="#fff"/>:<div style={{width:5,height:5,borderRadius:"50%",background:C.border}}/>}</div>
+                            <span style={{fontSize:9,color:active?C.sage:C.textFaint,whiteSpace:"nowrap",textTransform:"uppercase",letterSpacing:"0.06em",fontFamily:"sans-serif"}}>{step}</span>
+                          </div>
+                          {i<arr.length-1&&<div style={{flex:1,height:1.5,background:active&&i<activeIdx?C.sage:C.border,margin:"0 4px",marginBottom:14,transition:"all 0.3s"}}/>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* WISHLIST */}
+        {page==="wishlist"&&(
+          <div style={{maxWidth:1360,margin:"0 auto",padding:"44px 28px"}}>
+            <p style={{fontSize:9,color:C.terracotta,letterSpacing:"0.18em",textTransform:"uppercase",fontWeight:600,marginBottom:8,fontFamily:"sans-serif"}}>Account</p>
+            <h2 style={{fontSize:24,fontWeight:400,marginBottom:6,fontFamily:"Georgia,serif",color:C.text}}>Wishlist</h2>
+            <p style={{fontSize:13,color:C.textMuted,marginBottom:28,fontFamily:"sans-serif"}}>{wishlist.length} saved item{wishlist.length!==1?"s":""}</p>
+            {wishlist.length===0?(
+              <div style={{textAlign:"center",padding:80,color:C.textMuted}}>
+                <div style={{fontSize:48,marginBottom:14}}>♡</div>
+                <div style={{fontSize:18,fontWeight:400,marginBottom:7,fontFamily:"Georgia,serif",color:C.text}}>Your wishlist is empty</div>
+                <div style={{fontSize:13,fontFamily:"sans-serif",marginBottom:22}}>Save items you love to buy later</div>
+                <Btn onClick={()=>setPage("shop")}>Browse Products</Btn>
+              </div>
+            ):(
+              <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(225px,1fr))",gap:16}}>
+                {PRODUCTS.filter(p=>wishlist.includes(p.id)).map(p=><ProductCard key={p.id} product={p} onAdd={addToCart} onWish={toggleWish} wishlist={wishlist} onView={setSelectedProduct}/>)}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ORDER SUCCESS */}
+        {page==="success"&&(
+          <div style={{maxWidth:520,margin:"88px auto",padding:"40px 28px",textAlign:"center"}}>
+            <div style={{width:68,height:68,background:C.sageDim,border:`1.5px solid ${C.sage}38`,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 22px"}}><Icon name="check" size={28} color={C.sage}/></div>
+            <p style={{fontSize:9,color:C.terracotta,letterSpacing:"0.18em",textTransform:"uppercase",fontWeight:600,marginBottom:10,fontFamily:"sans-serif"}}>Order Confirmed</p>
+            <h2 style={{fontSize:28,fontWeight:400,marginBottom:10,fontFamily:"Georgia,serif",color:C.text}}>Thank you, {user?.name?.split(" ")[0]}!</h2>
+            <p style={{fontSize:14,color:C.textMuted,marginBottom:12,fontFamily:"sans-serif",lineHeight:1.75}}>Your order has been placed. We'll email you when it ships.</p>
+            <div style={{padding:"9px 18px",background:C.surfaceDeep,border:`1px solid ${C.border}`,borderRadius:8,display:"inline-block",marginBottom:26}}><span style={{fontSize:11,color:C.textMuted,fontFamily:"sans-serif"}}>Order: </span><code style={{fontSize:11,color:C.accentSoft,fontFamily:"monospace",fontWeight:700}}>{orderPlaced}</code></div>
+            <p style={{fontSize:12,color:C.textFaint,marginBottom:30,fontFamily:"sans-serif"}}>Estimated delivery: 3–5 business days</p>
+            <div style={{display:"flex",gap:10,justifyContent:"center"}}>
+              <Btn onClick={()=>setPage("orders")}>Track Order</Btn>
+              <Btn variant="secondary" onClick={()=>setPage("shop")}>Continue Shopping</Btn>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {profileOpen&&<ProfilePanel user={user} onUpdate={handleUpdateUser} onLogout={()=>{handleLogout();setProfileOpen(false);}} onClose={()=>setProfileOpen(false)} cart={cart} wishlist={wishlist}/>}
+      {selectedProduct&&<ProductDetail product={selectedProduct} onClose={()=>setSelectedProduct(null)} onAdd={addToCart} onWish={toggleWish} wishlist={wishlist}/>}
+      {cartOpen&&<CartSidebar cart={cart} onClose={()=>setCartOpen(false)} onQty={updateQty} onRemove={removeCart} onCheckout={checkout}/>}
+      <Chatbot products={PRODUCTS} orders={ORDERS} onAdd={addToCart}/>
+
+      <footer style={{borderTop:`1px solid ${C.border}`,padding:"26px 28px",background:C.surface,marginTop:28}}>
+        <div style={{maxWidth:1360,margin:"0 auto",display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:12}}>
+          <span style={{fontSize:14,fontWeight:400,color:C.text,letterSpacing:"0.28em",textTransform:"uppercase",fontFamily:"Georgia,serif"}}>MAAREE</span>
+          <div style={{fontSize:11,color:C.textFaint,fontFamily:"sans-serif"}}>© 2026 Maaree. All rights reserved.</div>
+          <div style={{display:"flex",gap:16}}>{["Privacy","Terms","Support"].map(l=><a key={l} href="#" style={{fontSize:11,color:C.textMuted,letterSpacing:"0.06em",fontFamily:"sans-serif"}}>{l}</a>)}</div>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
